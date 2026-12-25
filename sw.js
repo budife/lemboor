@@ -1,9 +1,9 @@
-const CACHE_NAME = "lemboor-v15";
+const CACHE_NAME = "lemboor-v17";
 const ASSETS = [
   './',
   './index.html',
-  './css/style.css',
-  './js/app.js',
+  './css/style.min.css',
+  './js/app.min.js',
   './manifest.json'
 ];
 
@@ -14,7 +14,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys =>
-    Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+    Promise.all(keys.filter(k => k.startsWith('lemboor-') && k !== CACHE_NAME).map(k => caches.delete(k)))
   ));
   self.clients.claim();
 });

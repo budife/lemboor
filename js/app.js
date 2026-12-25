@@ -136,7 +136,7 @@ function normalizeTime24(timeStr) {
   if (!timeStr) return '';
   const s = String(timeStr).trim();
   const m = s.match(/^(\d{1,2}):(\d{1,2})/);
-  if (!m) return s;
+  if (!m || m[0] !== s || +m[1] > 23 || +m[2] > 59) return '';
   const h = Math.min(23, Math.max(0, parseInt(m[1], 10)));
   const min = Math.min(59, Math.max(0, parseInt(m[2], 10)));
   return String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
@@ -156,16 +156,13 @@ function calcDurationHours(start, end) {
   return diff / 60;
 }
 
-function isTimeOverlapping(startA, endA, startB, endB) {
-  const toRange = (s, e) => {
-    const sMin = timeToMinutes(s);
-    let eMin = timeToMinutes(e);
-    if (eMin <= sMin) eMin += 24 * 60;
-    return [sMin, eMin];
-  };
-  const [a1, a2] = toRange(startA, endA);
-  const [b1, b2] = toRange(startB, endB);
-  return a1 < b2 && a2 > b1;
+function overlapsEntry(date, start, end, entry) {
+  // UTC gives each calendar day exactly 1440 minutes, including across month boundaries.
+  const minutes = (key, time) => Date.UTC(+key.slice(0, 4), +key.slice(4, 6) - 1, +key.slice(6)) / 60000 + timeToMinutes(time);
+  const a = minutes(date, start);
+  const b = minutes(entry.date, entry.startTime);
+  return a < b + Math.round(calcDurationHours(entry.startTime, entry.endTime) * 60)
+    && b < a + Math.round(calcDurationHours(start, end) * 60);
 }
 
 // --- Pay calculation (Indonesian overtime formula, PP 35/2021) ---
@@ -212,7 +209,7 @@ function detectCategoryFromISO(isoDate) {
 }
 
 // --- Normalize entry (for imports & defensive reads) ---
-function normalizeEntry(raw) {
+function normalizeEntry(raw, settings = getSettings()) {
   if (!raw || typeof raw !== 'object') return null;
   const date = formatDateYYYYMMDD(raw.date || raw['Tanggal'] || '');
   const startTime = normalizeTime24(raw.startTime || raw['Dari Jam'] || raw['Jam Mulai'] || '');
@@ -226,7 +223,7 @@ function normalizeEntry(raw) {
     ? parsedHours
     : (startTime && endTime ? calcDurationHours(startTime, endTime) : 0);
   const rate = parseFloat(raw.rate ?? raw['Rate']) || 0;
-  const baseSalary = parseFloat(raw.baseSalary ?? raw['Gaji Pokok']) || Number(getSettings().baseSalary) || 0;
+  const baseSalary = parseFloat(raw.baseSalary ?? raw['Gaji Pokok']) || Number(settings.baseSalary) || 0;
   const rawPay = parseFloat(raw.pay ?? raw['Uang Lembur'] ?? raw['Uang Lemboor']);
   const pay = Number.isFinite(rawPay) ? rawPay : (baseSalary > 0 ? calcOvertimePay(totalHours, category, baseSalary) : Math.round(totalHours * rate));
   if (!date || !startTime || !endTime) return null;
@@ -611,4 +608,27 @@ function exportToXlsx(overtimeList, filename, userName = '', yearMonth = '') {
   a.download = filename || `rekap-lemboor-${ym.slice(0, 4)}-${ym.slice(4, 6)}.xlsx`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+function validateBackup(backup) {
+  const record = value => value && typeof value === 'object' && !Array.isArray(value);
+  if (!record(backup) || !Array.isArray(backup.overtime)
+      || (backup.settings !== undefined && !record(backup.settings))
+      || (backup.draft != null && !record(backup.draft))
+      || (backup.preferences !== undefined && !record(backup.preferences))) {
+    throw new Error('Invalid backup');
+  }
+  const settings = backup.settings || getSettings();
+  const ids = new Set();
+  return backup.overtime.map(raw => {
+    const entry = normalizeEntry(raw, settings);
+    if (!entry || !/^\d{8}$/.test(entry.date) || ids.has(entry.id)
+        || entry.startTime === entry.endTime || !(entry.totalHours > 0 && entry.totalHours < 24)) {
+      throw new Error('Invalid entry');
+    }
+    const iso = entry.date.replace(/^(....)(..)(..)$/, '$1-$2-$3');
+    if (new Date(iso).toISOString().slice(0, 10) !== iso) throw new Error('Invalid date');
+    ids.add(entry.id);
+    return entry;
+  });
 }
