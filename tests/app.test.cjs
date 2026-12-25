@@ -25,33 +25,60 @@ test('Lemboor production build', async t => {
   const errors = [];
   page.on('pageerror', error => console.error(error) || errors.push(error.message));
   await page.route('https://**', route => route.abort());
+  await page.addInitScript(()=>{
+    if (!sessionStorage.getItem('offlineTest')) {
+      sessionStorage.setItem('offlineTest','1');
+      window.fetch = async()=>{ throw new Error('Offline'); };
+    }
+  });
   await page.goto('http://127.0.0.1:' + server.address().port);
   assert.deepEqual(errors, []);
   assert.equal(await page.getAttribute('html', 'data-theme'), null);
   await page.waitForSelector('#view-ringkasan.active');
   await page.waitForSelector('#aboutDialog[open]');
-  await page.evaluate(()=> {window.fetch = async () => { throw new Error('Offline'); };});
-  await page.locator('#commitHistory summary').press('Enter');
   await page.waitForFunction(()=>byId('commitStatus').textContent.includes('tidak tersedia'));
-  assert.equal(await page.locator('#commitList a').count(),5);
+  assert.equal(await page.locator('#commitList a').count(),6);
+  assert.ok(await page.locator('#commitList h4').count()>0);
   await page.click('#aboutDialog .btn-primary');
   await page.reload();
   await page.waitForSelector('#view-ringkasan.active');
   assert.equal(await page.isVisible('#aboutDialog'),false);
   const commits = 'https://api.github.com/repos/budife/lemboor/commits*';
-  await page.route(commits, route=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:[{sha:'a'.repeat(40),commit:{message:'Judul\nIsi'}}]}));
+  await page.route(commits, route=>route.fulfill({headers:{'access-control-allow-origin':'*'},json:[{sha:'a'.repeat(40),commit:{committer:{date:'2026-12-24T18:00:00Z'},message:'Judul\nIsi'}}]}));
   await page.click('#aboutButton');
-  await page.click('#commitHistory summary');
+  await page.waitForSelector('#commitList h4');
   await page.waitForFunction(()=>byId('commitStatus').textContent.includes('terbaru'));
   assert.equal(await page.textContent('#commitList span'),'Judul');
+  assert.equal(await page.textContent('#commitList h4'),'25 Desember 2026');
   await page.unroute(commits);
   await page.waitForSelector('#aboutDialog[open]');
   await page.keyboard.press('Escape');
   await page.evaluate(()=>localStorage.setItem('lemboor_seen_updates','old'));
   await page.reload();
-  await page.waitForSelector('#aboutDialog[open]');
+  await page.waitForSelector('#noticeCount');
+  assert.equal(await page.isVisible('#aboutDialog'),false);
+  await page.click('#noticeButton');
+  await page.click('#newsNotice');
   await page.click('#aboutDialog .modal-close');
   const home = page.url();
+  await t.test('Bell opens a pending draft without moving the page',async()=>{
+    const top = () => page.locator('#mainContent').evaluate(el=>el.offsetTop);
+    const before = await top();
+    await page.evaluate(()=>{
+      localStorage.setItem('ea_draft',JSON.stringify({activity:'Draft test'}));
+      markDraft();
+    });
+    await page.click('#noticeButton');
+    assert.equal(await top(),before);
+    assert.equal(await page.textContent('#noticeCount'),'2');
+    assert.equal(await page.isVisible('#backupReminder'),true);
+    await page.click('#draftNoticeAction');
+    assert.equal(await page.inputValue('#activity'),'Draft test');
+    await page.click('[onclick="resetForm()"]');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#draftNoticeAction').evaluate(el=>el.hidden),true);
+    await page.evaluate(()=>{localStorage.removeItem('draft_changed');refreshReminder();});
+  });
   const checkWidth = async name => {
     const edges = await page.evaluate(() => {
       const header = document.querySelector('.topbar-inner');
@@ -306,6 +333,17 @@ test('Lemboor production build', async t => {
     await saveOvertime(getOvertime().filter(o=>!o.id.endsWith('-test')));
     render();
   });
+  for (const day of [25,26,27]) assert.equal(await page.locator('.day-off[onclick*="202612'+day+'"]').count(),1);
+  assert.equal(await page.locator('.day-off[onclick*="20261223"]').count(),0);
+  const stats = await page.locator('#calStats .cal-stat').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).alignItems));
+  assert.ok(stats.every(value=>value==='center'));
+  if (process.env.LEMBOOR_SCREEN) {
+    await page.locator('.toast').evaluateAll(nodes=>nodes.forEach(el=>el.remove()));
+    await page.screenshot({path:process.env.LEMBOOR_SCREEN+'/calendar-new.png'});
+    await page.click('#noticeButton');
+    await page.screenshot({path:process.env.LEMBOOR_SCREEN+'/notifications.png'});
+    await page.keyboard.press('Escape');
+  }
   for (const mode of ['month','week']) {
     if (mode === 'week') await page.click('#btnWeek');
     const day = mode === 'week' ? '.week-header' : '.cal-day';
@@ -467,6 +505,9 @@ test('Lemboor production build', async t => {
     const reg = await navigator.serviceWorker.ready;
     await reg.update();
   });
+  await page.waitForFunction(()=>!byId('updateApp').hidden);
+  assert.equal(await page.isVisible('#updateApp'),false);
+  await page.click('#noticeButton');
   await page.waitForSelector('#updateApp:visible');
   await Promise.all([page.waitForEvent('load'),page.click('#updateApp')]);
   await page.waitForSelector('#view-ringkasan.active');

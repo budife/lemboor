@@ -93,18 +93,67 @@ async function commitData(change) {
 }
 
 const aboutKey = 'lemboor_seen_updates';
+function syncNotices() {
+  const active = byId('noticePanel').querySelectorAll('button:not(.modal-close):not([hidden])').length;
+  byId('noticeCount').hidden = !active;
+  byId('noticeCount').textContent = active;
+  byId('noNotices').hidden = !!active;
+  byId('noticeButton').setAttribute('aria-label',active ? `Notifikasi (${active})` : 'Notifikasi');
+}
+function closeNotices(focus = false) {
+  byId('noticePanel').hidden = true;
+  byId('noticeButton').setAttribute('aria-expanded','false');
+  if (focus) byId('noticeButton').focus();
+}
+function initNotices() {
+  const panel = byId('noticePanel');
+  const button = byId('noticeButton');
+  button.onclick = () => {
+    if (!panel.hidden) return closeNotices();
+    setTimerOpen(false);
+    refreshReminder();
+    panel.hidden = false;
+    button.setAttribute('aria-expanded','true');
+  };
+  byId('noticeClose').onclick = () => closeNotices(true);
+  byId('backupReminder').onclick = () => navigateTo('import');
+  byId('draftNoticeAction').onclick = () => openEntry();
+  byId('newsNotice').onclick = () => byId('aboutButton').click();
+  panel.addEventListener('click',e=>{
+    if (e.target.closest('button')) closeNotices();
+  });
+  document.addEventListener('focusin',e=>{
+    if (!panel.hidden && !e.target.closest('.notice-wrap')) closeNotices();
+  });
+  document.addEventListener('click',e=>{
+    if (!panel.hidden && !e.target.closest('.notice-wrap')) closeNotices();
+  });
+  new MutationObserver(syncNotices).observe(byId('updateApp'),{attributes:true,attributeFilter:['hidden']});
+  syncNotices();
+}
+
+const bundledCommits = [
+  ["bb32a345d17559b175dc07e4949e14a529258f97", "2026-12-25T19:23:28+07:00", "Update backup reminder only after successful file write or confirmed download"],
+  ["7de03c4a9f8f68ad0b687dadf2150039aae227ed", "2026-12-25T18:25:27+07:00", "Fix stale exports, restore validation, draft conflicts and time rounding; confirm zero-pay recalculation"],
+  ["7bb9239864a7a51b45dc4be42961a52989f893c2", "2026-12-25T18:14:17+07:00", "Show masked or zero pay and visibility controls in calendar summaries and day details"],
+  ["c8b486b9daef77ee3ec4d5148d79d4956c106ac1", "2026-12-25T18:11:26+07:00", "Add confirmed deletion and undo to calendar day details"],
+  ["532e8f49abf6c5dbd6b51ca0483f46843c8ffa0b", "2026-12-25T18:07:14+07:00", "Open overtime entry from buttons in a dialog instead of a separate tab"],
+  ["ccf4ab865a4c44ddac0717fd6e8792ae50ca921a", "2026-12-25T18:03:26+07:00", "Add expandable GitHub commit history to About with offline highlights"]
+];
 function initCommitHistory() {
-  const history = byId('commitHistory');
   const status = byId('commitStatus');
-  const saved = [
-    ['447ab5f','Panel About dan daftar pembaruan'],
-    ['5be3195','Dua kucing bermain benang di footer'],
-    ['07e5268','Riwayat gaji, timer, target dan backup'],
-    ['0058c60','Navigasi tab dengan URL bersih'],
-    ['2cf5df5','Backup JSON dan validasi lembur lintas hari']
-  ];
+  const dates = new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'});
   function render(rows) {
-    byId('commitList').replaceChildren(...rows.map(([sha,title])=>{
+    const groups = new Map();
+    for (const [sha,date,title] of rows) {
+      const label = dates.format(new Date(date));
+      if (!groups.has(label)) {
+        const section = document.createElement('section');
+        const heading = document.createElement('h4');
+        heading.textContent = label;
+        section.append(heading);
+        groups.set(label,section);
+      }
       const link = document.createElement('a');
       link.href = 'https://github.com/budife/lemboor/commit/' + sha;
       link.target = '_blank';
@@ -113,43 +162,54 @@ function initCommitHistory() {
       code.textContent = sha.slice(0,7);
       const text = document.createElement('span');
       text.textContent = title;
-      link.append(code,text);
-      return link;
-    }));
+      link.append(text,code);
+      groups.get(label).append(link);
+    }
+    byId('commitList').replaceChildren(...groups.values());
   }
-  render(saved);
+  let rows = bundledCommits;
+  try {
+    const cached = JSON.parse(localStorage.getItem('lemboor_commits'));
+    if (Array.isArray(cached) && cached.length &&
+        cached.every(row=>Array.isArray(row) && /^[a-f0-9]{40}$/.test(row[0]) && Number.isFinite(Date.parse(row[1]))) &&
+        Date.parse(cached[0][1]) >= Date.parse(rows[0][1])) rows = cached;
+  } catch {}
+  render(rows);
   let pending = false, lastFetch = 0;
-  history.ontoggle = async () => {
-    if (!history.open || pending || Date.now()-lastFetch < 300000) return;
+  return async () => {
+    if (pending || Date.now()-lastFetch < 300000) return;
     pending = true;
     status.textContent = 'Memuat dari GitHub…';
     try {
-      const response = await fetch('https://api.github.com/repos/budife/lemboor/commits?sha=main&per_page=5',
-        {referrerPolicy:'no-referrer', signal:AbortSignal.timeout(6000)});
+      const response = await fetch('https://api.github.com/repos/budife/lemboor/commits?sha=main&per_page=6',
+        {referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6000)});
       if (!response.ok) throw new Error();
-      const rows = (await response.json()).filter(r=>/^[a-f0-9]{40}$/.test(r.sha))
-        .map(r=>[r.sha,r.commit.message.split('\n')[0]]);
-      if (!rows.length) throw new Error();
-      render(rows);
+      const recent = (await response.json()).filter(r=>/^[a-f0-9]{40}$/.test(r.sha) && Number.isFinite(Date.parse(r.commit.committer.date)))
+        .map(r=>[r.sha,r.commit.committer.date,r.commit.message.split('\n')[0]]);
+      if (!recent.length) throw new Error();
+      render(recent);
       lastFetch = Date.now();
       status.textContent = 'Commit terbaru di main';
+      localStorage.setItem('lemboor_commits',JSON.stringify(recent));
     } catch {
-      render(saved);
-      status.textContent = 'GitHub tidak tersedia. Menampilkan pilihan commit tersimpan.';
+      status.textContent = 'GitHub tidak tersedia. Menampilkan commit tersimpan.';
     } finally { pending = false; }
   };
 }
 
 function initAbout() {
-  initCommitHistory();
+  const loadHistory = initCommitHistory();
   const dialog = byId('aboutDialog');
-  const release = dialog.querySelector('time').dateTime;
+  const release = '__LEMBOOR_RELEASE__';
   function openAbout() {
+    closeNotices();
     setTimerOpen(false);
-    byId('commitHistory').open = false;
     dialog.showModal();
     dialog.scrollTop = 0;
     localStorage.setItem(aboutKey,release);
+    byId('newsNotice').hidden = true;
+    syncNotices();
+    loadHistory();
   }
   byId('aboutButton').onclick = openAbout;
   dialog.addEventListener('click', e => {
@@ -158,7 +218,12 @@ function initAbout() {
     if (e.clientX < bounds.left || e.clientX > bounds.right ||
         e.clientY < bounds.top || e.clientY > bounds.bottom) dialog.close();
   });
-  if (localStorage.getItem(aboutKey) !== release) openAbout();
+  const seen = localStorage.getItem(aboutKey);
+  if (!seen) openAbout();
+  else if (seen !== release) {
+    byId('newsNotice').hidden = false;
+    syncNotices();
+  }
 }
 
 async function startApp() {
@@ -177,6 +242,7 @@ async function startApp() {
     restoreView();
     refreshReminder();
     updateTimer();
+    initNotices();
     initAbout();
     setInterval(updateTimer,1000);
     setInterval(refreshReminder,60000);

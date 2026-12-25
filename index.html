@@ -69,6 +69,22 @@
         </nav>
 
         <div class="topbar-actions">
+          <div class="notice-wrap">
+            <button id="noticeButton" type="button" class="btn btn-outline btn-icon" aria-label="Notifikasi" aria-expanded="false" aria-controls="noticePanel" title="Notifikasi">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8ZM10 20a2.4 2.4 0 0 0 4 0"/>
+              </svg>
+              <span id="noticeCount" hidden></span>
+            </button>
+            <section id="noticePanel" aria-label="Notifikasi" hidden>
+              <div class="spread"><h2>Notifikasi</h2><button class="modal-close" id="noticeClose" aria-label="Tutup notifikasi">×</button></div>
+              <p id="noNotices">Belum ada notifikasi.</p>
+              <button id="updateApp" hidden><strong>Versi baru tersedia</strong><span>Perbarui aplikasi →</span></button>
+              <button id="backupReminder" hidden><strong>Ada perubahan yang belum dicadangkan</strong><span>Buka backup →</span></button>
+              <button id="draftNoticeAction" hidden><strong>Draf lembur belum disimpan</strong><span>Lanjutkan mengisi →</span></button>
+              <button id="newsNotice" hidden><strong>Ada pembaruan di Lemboor</strong><span>Lihat riwayat commit →</span></button>
+            </section>
+          </div>
           <button id="aboutButton" class="btn btn-outline btn-icon" type="button" aria-label="Tentang Lemboor dan pembaruan" title="Tentang Lemboor" aria-haspopup="dialog" aria-controls="aboutDialog">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.25"/>
@@ -82,8 +98,6 @@
     </header>
 
     <main class="main" id="mainContent">
-      <button id="updateApp" class="btn btn-sm" hidden>Versi baru tersedia · Perbarui</button>
-      <button id="backupReminder" class="btn btn-sm" onclick="navigateTo('import')" hidden></button>
     </main>
     <footer class="cat-footer" aria-label="Tentang Lemboor">
       <div class="cat-stage">
@@ -115,24 +129,12 @@
         <button class="modal-close" aria-label="Tutup" autofocus>×</button>
       </div>
       <p id="aboutIntro">Catat lembur dan pantau estimasi penghasilan. Data tersimpan di browser ini. Gunakan backup JSON untuk pindah perangkat.</p>
-      <div class="spread">
+      <section id="commitHistory">
         <h3>Apa yang baru?</h3>
-        <time datetime="2026-12-25">25 Desember 2026</time>
-      </div>
-      <ul>
-        <li><strong>Timer lembur.</strong> Mulai, jeda, dan lanjutkan dari widget. Hasilnya bisa ditinjau sebelum disimpan.</li>
-        <li><strong>Catat lebih cepat.</strong> Klik + Catat Lembur untuk membuka formulir. Pilih preset jam, gunakan saran kegiatan, atau duplikat catatan dari Riwayat.</li>
-        <li><strong>Target dan rekap.</strong> Pantau target bulanan, bandingkan jam, dan lihat tren setahun.</li>
-        <li><strong>Riwayat gaji.</strong> Catatan Rp 0 bisa dihitung ulang satu per satu dari Kalender atau Riwayat.</li>
-        <li><strong>Kalender.</strong> Lihat intensitas lembur dan libur nasional 2026–2027.</li>
-        <li><strong>Backup.</strong> Ekspor memakai data terbaru. Pemulihan memeriksa durasi dan waktu yang bentrok.</li>
-      </ul>
-      <details id="commitHistory">
-        <summary>Riwayat commit</summary>
-        <small id="commitStatus" role="status">Pilihan commit tersimpan</small>
         <div id="commitList"></div>
-        <a class="all-commits" href="https://github.com/budife/lemboor/commits/main/" target="_blank" rel="noopener noreferrer">Lihat semua di GitHub ↗</a>
-      </details>
+        <small id="commitStatus" role="status"></small>
+        <a class="all-commits" href="https://github.com/budife/lemboor/commits/main/" target="_blank" rel="noopener noreferrer">Semua commit di GitHub ↗</a>
+      </section>
       <div class="spread about-end">
         <span>Crafted by <strong>budife</strong></span>
         <button class="btn btn-primary">Mengerti</button>

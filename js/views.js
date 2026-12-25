@@ -785,6 +785,7 @@
         data.push(entry);
         await saveOvertime(data);
         discardDraft();
+        refreshReminder();
         closeEntry(true);
         toast('Lembur berhasil dicatat', 'success');
       };
@@ -853,12 +854,13 @@
     formDirty = false;
     setPause(0);
     document.getElementById('overtimeForm').reset();
-    if (readDraft()) markDraft();
+    const hadDraft = !!readDraft();
     document.getElementById('date').value = getLocalDateISO();
     syncCategoryFromDate(true);
     setTime24('start', '17:00');
     setTime24('end', '19:00');
     discardDraft();
+    if (hadDraft) markDraft();
     updateTotalHours();
   }
 
@@ -911,6 +913,7 @@
       let cls = 'cal-day';
       if (isToday) cls += ' today';
       if (entries.length) cls += ' has-ot';
+      if (holidays[dateKey] || [0,6].includes((firstDay+d-1)%7)) cls += ' day-off';
       const heat = Math.min(75, Math.round(entries.reduce((n,o) => n + o.totalHours,0)*9));
       const holiday = holidays[dateKey];
       html += `<div class="${cls}" style="--heat:${heat}%" title="${holiday || ''}" role="button" tabindex="0" onclick="showDay('${dateKey}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showDay('${dateKey}');}"><div class="day-num">${d}</div>${holiday ? '<small class="holiday">' + holiday + '</small>' : ''}`;
@@ -953,7 +956,7 @@
       const day = new Date(d); day.setDate(day.getDate() + i);
       const dateKey = getLocalDateKey(day);
       const isToday = dateKey === todayKey;
-      html += `<div class="week-header${isToday ? ' today' : ''}" role="button" tabindex="0" onclick="showDay('${dateKey}')" style="cursor:pointer;">
+      html += `<div class="week-header${holidays[dateKey] || i===0 || i===6 ? ' day-off' : ''}${isToday ? ' today' : ''}" role="button" tabindex="0" onclick="showDay('${dateKey}')" style="cursor:pointer;">
         <div class="day-name">${esc(day.toLocaleString('id-ID', { weekday: 'short' }))}</div>
         <div class="day-num">${day.getDate()}</div>
         ${holidays[dateKey] ? '<small class="holiday">'+holidays[dateKey]+'</small>' : ''}
@@ -1486,6 +1489,7 @@
   // --- Keyboard shortcuts ---
   document.addEventListener('keydown', function(e) {
     if (document.querySelector('dialog[open]')) return;
+    if (!byId('noticePanel').hidden && e.key === 'Escape') return closeNotices(true);
     if (e.key === 'Escape') {
       if (byId('cc-cancel')) return byId('cc-cancel').click();
       if (!byId('timerPanel').hidden) return byId('timerMinimize').click();

@@ -7,7 +7,8 @@ function refreshReminder() {
   const changed = snapshot.dirty || localStorage.getItem('draft_changed');
   const overdue = Date.now()-Number(localStorage.getItem('ea_last_backup')) >= 7*86400000;
   el.hidden = !changed || !overdue;
-  if (!el.hidden) el.textContent = 'Ada perubahan yang belum dicadangkan · Buka backup';
+  byId('draftNoticeAction').hidden = !readDraft();
+  syncNotices();
 }
 function askPassword(create) {
   return new Promise(resolve=>{

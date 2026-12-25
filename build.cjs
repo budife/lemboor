@@ -10,7 +10,14 @@ for (const [loader, files, output] of [
   ['js', ['js/app.js', 'js/data.js', 'js/features.js', 'js/timer.js', 'js/cat.js', 'js/backup.js', 'js/views.js'], 'js/app.min.js'],
   ['css', ['css/style.css'], 'css/style.min.css']
 ]) {
-  const source = files.map(file => fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n')).join('\n');
+  let source = files.map(file => fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n')).join('\n');
+  if (loader === 'js') {
+    const release = require('node:crypto').createHash('sha256').update(source);
+    for (const file of ['index.html','css/style.css']) {
+      release.update(fs.readFileSync(file,'utf8').replaceAll('\r\n','\n'));
+    }
+    source = source.replace('__LEMBOOR_RELEASE__', release.digest('hex').slice(0,16));
+  }
   // Classic script retains global handler names referenced by HTML.
   const { code } = transformSync(source, { loader, minify: true, charset: 'utf8', target: 'es2020' });
   fs.writeFileSync(output, code);
