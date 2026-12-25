@@ -93,7 +93,7 @@
     views[name] = renderFn;
   }
 
-  function navigateTo(viewName) {
+  function navigateTo(viewName, replace = false) {
     if (!Object.prototype.hasOwnProperty.call(views, viewName)) viewName = 'ringkasan';
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     let viewEl = document.getElementById('view-' + viewName);
@@ -119,16 +119,23 @@
     };
     document.title = 'Lemboor — ' + (titles[viewName] || viewName);
     if (views[viewName]) views[viewName](viewEl);
+    const method = replace || currentView === viewName ? 'replaceState' : 'pushState';
     currentView = viewName;
-    if (location.hash.replace('#', '') !== viewName) {
-      try { history.replaceState(null, '', '#' + viewName); } catch (e) {}
-    }
+    try { history[method]({ view: viewName }, '', location.pathname); } catch {}
+    try { sessionStorage.setItem('lemboor_view', viewName); } catch {}
     window.scrollTo(0, 0);
   }
 
+  function restoreView() {
+    let saved;
+    try { saved = sessionStorage.getItem('lemboor_view'); } catch {}
+    // Accept old bookmarks once and replace their URL without adding a history entry.
+    navigateTo(location.hash.slice(1) || history.state?.view || saved || 'ringkasan', true);
+  }
+
+  window.addEventListener('popstate', restoreView);
   window.addEventListener('hashchange', () => {
-    const hash = location.hash.replace('#', '') || 'ringkasan';
-    navigateTo(hash);
+    if (location.hash) restoreView();
   });
 
   document.querySelectorAll('.topbar-nav a').forEach(a => {
@@ -722,7 +729,7 @@
           ? 'Rate manual tersimpan'
           : `Rate manual tersimpan: Rp ${legacyRate.toLocaleString('id-ID')}/jam`;
       } else {
-        hintEl.innerHTML = `Belum ada gaji pokok. <a href="#settings" style="color:var(--accent);font-weight:600;text-decoration:underline;">Isi di Settings</a>`;
+        hintEl.innerHTML = `Belum ada gaji pokok. <a href="settings.html" onclick="navigateTo('settings'); return false" style="color:var(--accent);font-weight:600;text-decoration:underline;">Isi di Settings</a>`;
       }
     }
 
@@ -945,7 +952,6 @@
     overlay.querySelector('[data-add-date]').onclick = () => {
       pendingCatatDate = isoDate;
       close();
-      location.hash = 'catat';
       navigateTo('catat');
     };
     overlay.querySelectorAll('button[data-edit-id]').forEach(btn => {
@@ -1460,8 +1466,4 @@
     }
   }
 
-  // --- Initial load ---
-  (function() {
-    const hash = location.hash.replace('#', '') || 'ringkasan';
-    navigateTo(hash);
-  })();
+  restoreView();

@@ -25,10 +25,24 @@ test('Lemboor production build', async t => {
   await page.route('https://**', route => route.abort());
   await page.goto('http://127.0.0.1:' + server.address().port);
   assert.deepEqual(errors, []);
+  const home = page.url();
   for (const name of ['catat', 'kalender', 'riwayat', 'settings', 'ringkasan', 'import']) {
     await page.click('[data-view="' + name + '"]');
     await page.waitForSelector('#view-' + name + '.active');
+    assert.equal(page.url(), home);
   }
+  assert.equal(page.url(), home);
+  await page.reload();
+  await page.waitForSelector('#view-import.active');
+  await page.goBack();
+  await page.waitForSelector('#view-ringkasan.active');
+  await page.goForward();
+  await page.waitForSelector('#view-import.active');
+  assert.equal(page.url(), home);
+  await page.goto(home + '#kalender');
+  await page.waitForSelector('#view-kalender.active');
+  assert.equal(page.url(), home);
+  await page.click('[data-view="import"]');
   const entry = { id: '1', date: '20261231', startTime: '23:00', endTime: '01:00', category: 'weekday' };
   assert.deepEqual(await page.evaluate(o => [
     overlapsEntry('20270101', '00:30', '02:00', o),
