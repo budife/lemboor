@@ -884,6 +884,7 @@ td.num {
 }
 
 .week-grid {
+  --hour-height: 44px;
   display: grid;
   grid-template-columns: 56px repeat(7, minmax(96px, 1fr));
   min-width: 720px;
@@ -923,7 +924,14 @@ td.num {
   border-radius: 50%;
 }
 
+.week-hours {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
 .week-time {
+  height: var(--hour-height);
   font-size: 11px;
   color: var(--text-muted);
   text-align: right;
@@ -934,28 +942,35 @@ td.num {
   font-variant-numeric: tabular-nums;
 }
 
-.week-cell {
-  min-height: 38px;
+.week-column {
+  position: relative;
   border-right: 1px solid var(--border-subtle);
-  border-bottom: 1px solid var(--border-subtle);
-  padding: 2px;
-  background: var(--bg-card);
+  background: linear-gradient(var(--border-subtle) 1px, transparent 1px) 0 0 / 100% var(--hour-height);
 }
 
-.week-cell.today {
-  background: var(--accent-soft);
-}
+.week-column.today { background-color: var(--accent-soft); }
 
 .week-event {
+  position: absolute;
+  inset-inline: 2px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 4px;
+  text-align: left;
+  font: inherit;
   font-size: 11px;
-  padding: 2px 5px;
+  line-height: 16px;
+  border: 0;
+  border-left: 3px solid;
   border-radius: 4px;
-  margin-bottom: 2px;
   cursor: pointer;
-  font-weight: 500;
-  border-left: 2.5px solid transparent;
   font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 -1px var(--bg-card);
 }
+.week-event strong { white-space: nowrap; font-weight: 600; }
+.week-event span { overflow-wrap: anywhere; }
+.week-event:hover { outline: 1px solid currentColor; }
 
 .week-event.cat-weekday { background: var(--cat-weekday-bg); color: var(--cat-weekday); border-left-color: var(--cat-weekday); }
 .week-event.cat-weekend { background: var(--cat-weekend-bg); color: var(--cat-weekend); border-left-color: var(--cat-weekend); }

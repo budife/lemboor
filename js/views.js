@@ -964,22 +964,43 @@
         ${holidays[dateKey] ? '<small class="holiday">'+holidays[dateKey]+'</small>' : ''}
       </div>`;
     }
-    for (let h = 0; h <= 23; h++) {
+    html += '<div class="week-hours">';
+    for (let h = 0; h < 24; h++) {
       html += `<div class="week-time">${String(h).padStart(2, '0')}:00</div>`;
-      for (let i = 0; i < 7; i++) {
-        const day = new Date(d); day.setDate(day.getDate() + i);
-        const dateKey = getLocalDateKey(day);
-        const isToday = dateKey === todayKey;
-        const entries = (byDate[dateKey] || []).filter(e => parseInt(String(normalizeTime24(e.startTime)).split(':')[0], 10) === h);
-        html += `<div class="week-cell${isToday ? ' today' : ''}">`;
-        entries.forEach(e => {
-          const safeCat = CAT_CLASS[e.category] || 'cat-weekday';
-          const tStart = esc(normalizeTime24(e.startTime));
-          const tEnd = esc(normalizeTime24(e.endTime));
-          html += `<div class="week-event ${safeCat}" role="button" tabindex="0" onclick="showDay('${dateKey}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showDay('${dateKey}');}" title="${esc(e.activity || '')}">${tStart}-${tEnd}</div>`;
-        });
-        html += '</div>';
+    }
+    html += '</div>';
+    const previous = new Date(d);
+    previous.setDate(previous.getDate() - 1);
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(d);
+      day.setDate(day.getDate() + i);
+      const dateKey = getLocalDateKey(day);
+      const priorKey = getLocalDateKey(previous);
+      previous.setDate(previous.getDate() + 1);
+      html += `<div class="week-column${dateKey === todayKey ? ' today' : ''}">`;
+      const segments = [];
+      for (const key of [priorKey,dateKey]) {
+        for (const entry of byDate[key] || []) {
+          const start = normalizeTime24(entry.startTime);
+          const end = normalizeTime24(entry.endTime);
+          if (!start || !end || start === end) continue;
+          const offset = key === dateKey ? 0 : -1440;
+          const from = Math.max(0,timeToMinutes(start) + offset);
+          const to = Math.min(1440,timeToMinutes(end) + offset + (end < start ? 1440 : 0));
+          if (to > from) segments.push({entry,key,start,end,from,to});
+        }
       }
+      segments.sort((a,b)=>a.from-b.from);
+      for (const {entry,key,start,end,from,to} of segments) {
+        const category = CAT_CLASS[entry.category] || 'cat-weekday';
+        const label = `${start}–${end}${entry.activity ? ' · ' + esc(entry.activity) : ''}`;
+        html += `<button type="button" class="week-event ${category}"
+          style="top:${from/14.4}%;height:${(to-from)/14.4}%"
+          onclick="showDay('${key}')" title="${label}" aria-label="${label}">
+          <strong>${start}–${end}</strong>${to-from >= 60 && entry.activity ? '<span>'+esc(entry.activity)+'</span>' : ''}
+        </button>`;
+      }
+      html += '</div>';
     }
     html += '</div></div>';
     const cc = document.getElementById('calendarContainer');

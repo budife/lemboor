@@ -352,7 +352,24 @@ test('Lemboor production build', async t => {
     await page.keyboard.press('Escape');
   }
   for (const mode of ['month','week']) {
-    if (mode === 'week') await page.click('#btnWeek');
+    if (mode === 'week') {
+      await page.click('#btnWeek');
+      const blocks = await page.evaluate(()=>{
+        const original = snapshot;
+        try {
+          snapshot = {...original,overtime:['20:00','23:00','19:00','01:15'].map((endTime,i)=>({
+            date:'202612'+(27+i),startTime:i===3?'23:30':'17:00',endTime
+          }))};
+          renderWeek();
+          const hour = document.querySelector('.week-time').getBoundingClientRect();
+          return [...document.querySelectorAll('.week-event')].map(el=>{
+            const rect = el.getBoundingClientRect();
+            return [Math.round((rect.top-hour.top)*60/hour.height),Math.round(rect.height*60/hour.height)];
+          });
+        } finally { snapshot = original; renderWeek(); }
+      });
+      assert.deepEqual(blocks,[[1020,180],[1020,360],[1020,120],[1410,30],[0,75]]);
+    }
     const day = mode === 'week' ? '.week-header' : '.cal-day';
     await page.click(day + '[onclick*="20261231"]');
     const remove = '[data-day-modal] [data-delete-id="1"]';
