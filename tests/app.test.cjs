@@ -29,6 +29,7 @@ test('Lemboor production build', async t => {
   assert.deepEqual(errors, []);
   assert.equal(await page.getAttribute('html', 'data-theme'), null);
   await page.waitForSelector('#view-ringkasan.active');
+  assert.equal(await page.locator('#playCat').evaluate(el=>el.clientWidth),1064);
   const home = page.url();
   const checkWidth = async name => {
     const edges = await page.evaluate(() => {
@@ -235,6 +236,7 @@ test('Lemboor production build', async t => {
     const footer = document.querySelector('#playCat');
     return footer.getBoundingClientRect().bottom <= innerHeight - 68;
   });
+  assert.equal(await cat.evaluate(el=>el.clientWidth),328);
   const pixels = () => cat.evaluate(el=>el.toDataURL());
   const firstFrame = await pixels();
   await page.waitForFunction(first=>document.querySelector('#playCat').toDataURL()!==first,firstFrame);

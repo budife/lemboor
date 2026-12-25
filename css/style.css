@@ -1460,21 +1460,7 @@ dialog::backdrop { background:#18141088 }
   text-align:center;
   color:var(--text-secondary);
 }
-.cat-stage {
-  margin:0 auto;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-}
-.cat-stage::before, .cat-stage::after {
-  content:"";
-  height:1px;
-  flex:1;
-  background:linear-gradient(to right,transparent,var(--border));
-  transform:translateY(35px);
-}
-.cat-stage::after { background:linear-gradient(to left,transparent,var(--border)) }
-#playCat { display:block; width:min(300px,100%); height:auto; aspect-ratio:25/9 }
+#playCat { display:block; width:100%; height:clamp(140px, 17vw, 175px) }
 @media(max-width:768px) { .cat-footer { padding-inline:16px } }
 
 .footer-credit { font-size:14px; letter-spacing:-.01em }
