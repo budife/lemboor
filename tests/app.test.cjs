@@ -247,6 +247,13 @@ test('Lemboor production build', async t => {
   await page.click('[data-day-modal] [data-close]');
   await page.click('.cal-day[onclick*="20261224"]');
   assert.equal(await page.textContent(dayPay),'Rp 0');
+  await page.click('[data-recalculate="zero-test"]');
+  await page.click('#cc-cancel');
+  assert.equal(await page.textContent(dayPay),'Rp 0');
+  await page.click('[data-recalculate="zero-test"]');
+  await page.click('#cc-ok');
+  await page.waitForFunction(()=>document.querySelector('.event-pay')?.textContent==='Rp 55.000');
+  assert.equal(await page.locator('[data-recalculate="zero-test"]').count(),0);
   await page.click('[data-day-modal] [data-close]');
   await page.click('#calStats .eye-toggle');
   assert.match(await page.textContent('#calStats'),/••••••/);
@@ -326,6 +333,74 @@ test('Lemboor production build', async t => {
   await settle();
   assert.equal(await pixels(),still);
   if (process.env.LEMBOOR_SCREEN) await cat.screenshot({path:process.env.LEMBOOR_SCREEN+'/playCat.png'});
+  await t.test('Backups reject bad hours and conflicting intervals, including across midnight', async () => {
+    const result = await page.evaluate(()=>{
+      const row = {id:'1',date:'20261231',startTime:'23:00',endTime:'01:00',totalHours:2};
+      const rejects = overtime => {
+        try { validateBackup({overtime}); return false; } catch { return true; }
+      };
+      const next = {...row,id:'2',date:'20270101',startTime:'00:30',endTime:'02:30'};
+      return [
+        rejects([row,{...row,id:'2'}]),rejects([next,row]),
+        rejects([{...row,totalHours:18}]),rejects([{...row,pauseMinutes:30}]),
+        rejects([{...row,pauseMinutes:30,totalHours:1.5}]),
+        rejects([row,{...next,startTime:'01:00',totalHours:1.5}])
+      ];
+    });
+    assert.deepEqual(result,[true,true,true,true,false,false]);
+    await go('import');
+    const data = {overtime:[entry,{...entry,id:'second'}]};
+    await page.setInputFiles('#importJsonFile',{name:'conflict.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+    await page.waitForSelector('dialog [value=replace]');
+    assert.equal(await page.isDisabled('dialog [value=replace]'),true);
+    await page.click('dialog [value=cancel]');
+    assert.equal(await page.evaluate(()=>getOvertime().length),3);
+  });
+
+  await t.test('Timer rounds elapsed minutes before formatting, XLSX sums unrounded hours', async ()=>{
+    const result = await page.evaluate(()=>{
+      const start = new Date(2026,11,23,23,59,1).getTime();
+      const times = [29,30,118,3599].map(seconds=>timerTimes({start,pauses:0},start+seconds*1000));
+      const paused = timerTimes({start,pauses:60000},start+118000);
+      const rows = [1,2,3].map(i=>({date:'2026120'+i,startTime:'17:00',endTime:'17:01',totalHours:1/60}));
+      const xml = new TextDecoder().decode(buildStyledXlsxBytes(rows,'','202612'));
+      const cells = [...xml.matchAll(/<c r="F\d+"[^>]*><v>([^<]+)<\/v>/g)];
+      return {times,paused,sum:cells.reduce((n,m)=>n+Number(m[1]),0),cached:Number(xml.match(/<f>SUM[^<]+<\/f><v>([^<]+)/)[1])};
+    });
+    assert.deepEqual(result.times.map(x=>x?.endTime ?? null),[null,'00:00','00:01','00:59']);
+    assert.equal(result.paused.pause,1);
+    assert.equal(result.sum,0.05);
+    assert.equal(result.cached,result.sum);
+  });
+
+  await t.test('Two tabs export fresh data and retain independent drafts', async ()=>{
+    const ctx = await browser.newContext();
+    try {
+      const a = await ctx.newPage(), b = await ctx.newPage();
+      await a.goto(home);
+      await a.click('#aboutDialog .btn-primary');
+      await b.goto(home);
+      await b.waitForSelector('#view-ringkasan.active');
+      await b.click('[data-view="import"]');
+      await a.evaluate(o=>saveOvertime([o]),{...entry,totalHours:2,activity:'Fresh'});
+      const download = b.waitForEvent('download');
+      await b.click('[onclick="exportJson()"]');
+      const backup = JSON.parse(fs.readFileSync(await (await download).path()));
+      assert.equal(backup.overtime[0].activity,'Fresh');
+      await b.waitForFunction(()=>getOvertime().length===1);
+      await b.click('[data-view="ringkasan"]');
+      for (const tab of [a,b]) await tab.click('#view-ringkasan .page-header [onclick="openEntry()"]');
+      await a.fill('#activity','First draft');
+      await b.fill('#activity','Second draft');
+      assert.equal(await a.evaluate(()=>readDraft().activity),'First draft');
+      assert.equal(await b.evaluate(()=>readDraft().activity),'Second draft');
+      assert.equal(await b.isVisible('#draftNotice'),true);
+      await b.click('[onclick="resetForm()"]');
+      assert.equal(await a.evaluate(()=>JSON.parse(localStorage.getItem('ea_draft')).activity),'First draft');
+      await a.click('[onclick="resetForm()"]');
+    } finally { await ctx.close(); }
+  });
+  await go('ringkasan');
   const migrated = await browser.newPage();
   await migrated.addInitScript(o=>{
     if (!localStorage.getItem('migrated')) {

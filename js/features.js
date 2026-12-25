@@ -7,9 +7,41 @@ function canLeave() {
 window.addEventListener('beforeunload', e => {
   if (formDirty) { e.preventDefault(); e.returnValue = true; }
 });
-function readDraft() {
-  try { return JSON.parse(localStorage.getItem('ea_draft')); } catch { return null; }
+// Keep an independent working copy per tab. Only replace the shared recovery
+// copy when it still matches what this form read or last wrote.
+const tabDraftKey = 'lemboor_tab_draft';
+let draftBaseline = null;
+function draftText() {
+  return sessionStorage.getItem(tabDraftKey) ?? localStorage.getItem('ea_draft');
 }
+function readDraft() {
+  try { return JSON.parse(draftText()); } catch { return null; }
+}
+function storeDraft(draft) {
+  const text = JSON.stringify(draft);
+  const shared = localStorage.getItem('ea_draft');
+  if (shared === null || shared === draftBaseline) {
+    localStorage.setItem('ea_draft',text);
+    draftBaseline = text;
+  } else if (!byId('draftNotice')) {
+    const notice = document.createElement('p');
+    notice.id = 'draftNotice';
+    notice.setAttribute('role','status');
+    notice.textContent = 'Draf lain tersimpan di tab berbeda. Draf ini hanya disimpan di tab ini.';
+    byId('overtimeForm').prepend(notice);
+  }
+  sessionStorage.setItem(tabDraftKey,text);
+  markDraft();
+}
+function discardDraft() {
+  sessionStorage.removeItem(tabDraftKey);
+  if (draftBaseline === localStorage.getItem('ea_draft')) localStorage.removeItem('ea_draft');
+  draftBaseline = null;
+  byId('draftNotice')?.remove();
+}
+window.addEventListener('storage',event=>{
+  if (event.key === 'lemboor_reset' || event.key === null) sessionStorage.removeItem(tabDraftKey);
+});
 function money(n) {
   return isPayHidden() ? 'Rp ••••••' : 'Rp ' + Math.round(n).toLocaleString('id-ID');
 }

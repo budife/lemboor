@@ -432,7 +432,7 @@ function buildStyledXlsxBytes(overtimeList, userName = '', yearMonth = '') {
         rowsXml += inlineStr(`C${r}`, status, sCenter);
         rowsXml += inlineStr(`D${r}`, normalizeTime24(o.startTime) || '-', sCenter);
         rowsXml += inlineStr(`E${r}`, normalizeTime24(o.endTime) || '-', sCenter);
-        rowsXml += numCell(`F${r}`, Number(hrs.toFixed(2)), sNum);
+        rowsXml += numCell(`F${r}`, hrs, sNum);
         rowsXml += inlineStr(`G${r}`, o.activity || '-', sLeft);
         rowsXml += `</row>`;
         r++;
@@ -450,7 +450,7 @@ function buildStyledXlsxBytes(overtimeList, userName = '', yearMonth = '') {
   rowsXml += emptyCell(`C${totalRow}`, 10);
   rowsXml += emptyCell(`D${totalRow}`, 10);
   rowsXml += emptyCell(`E${totalRow}`, 10);
-  rowsXml += `<c r="F${totalRow}" s="11"><f>SUM(F${firstDataRow}:F${lastDataRow})</f><v>${Number(totalHoursSum.toFixed(2))}</v></c>`;
+  rowsXml += `<c r="F${totalRow}" s="11"><f>SUM(F${firstDataRow}:F${lastDataRow})</f><v>${totalHoursSum}</v></c>`;
   rowsXml += inlineStr(`G${totalRow}`, `${activeDaysCount} hari · ${sessionCount} sesi lembur`, 18);
   rowsXml += `</row>`;
 
@@ -591,7 +591,7 @@ function exportToXlsx(overtimeList, filename, userName = '', yearMonth = '') {
   URL.revokeObjectURL(url);
 }
 
-function validateBackup(backup) {
+function validateBackup(backup, { allowOverlaps = false } = {}) {
   const record = value => value && typeof value === 'object' && !Array.isArray(value);
   if (!record(backup) || !Array.isArray(backup.overtime)
       || (backup.settings !== undefined && !record(backup.settings))
@@ -613,7 +613,7 @@ function validateBackup(backup) {
   if (t != null && (!record(t) || ![t.start,t.pauses,t.pausedAt].every(n=>Number.isSafeInteger(n) && n>=0)
       || !Number.isFinite(new Date(t.start).getTime()))) throw new Error('Invalid timer');
   const ids = new Set();
-  return backup.overtime.map(raw => {
+  const rows = backup.overtime.map(raw => {
     const entry = normalizeEntry(raw, settings);
     if (entry && (!Number.isFinite(entry.pay) || !Number.isFinite(entry.baseSalary) ||
         entry.pauseMinutes >= Math.round(calcDurationHours(entry.startTime,entry.endTime)*60))) throw new Error('Invalid values');
@@ -623,7 +623,22 @@ function validateBackup(backup) {
     }
     const iso = entry.date.replace(/^(....)(..)(..)$/, '$1-$2-$3');
     if (new Date(iso).toISOString().slice(0, 10) !== iso) throw new Error('Invalid date');
+    const duration = netHours(entry.startTime,entry.endTime,entry.pauseMinutes);
+    const supplied = raw.totalHours ?? raw['Total Jam'];
+    // Older files may store hours rounded to two decimal places.
+    if ((raw.pauseMinutes != null && !Number.isInteger(Number(raw.pauseMinutes))) ||
+        (supplied != null && (!Number.isFinite(Number(supplied)) || Math.abs(Number(supplied)-duration)>0.005001))) {
+      throw new RangeError('Durasi tidak sesuai jam dan jeda pada ' + formatDateDisplay(entry.date));
+    }
+    entry.totalHours = duration;
     ids.add(entry.id);
     return entry;
   });
+  if (!allowOverlaps && hasConflicts(rows)) throw new RangeError('Ada catatan yang bertabrakan.');
+  return rows;
+}
+
+function hasConflicts(rows) {
+  const ordered = rows.slice().sort((a,b)=>(a.date+a.startTime).localeCompare(b.date+b.startTime));
+  return ordered.some((row,i)=>i>0 && overlapsEntry(row.date,row.startTime,row.endTime,ordered[i-1]));
 }

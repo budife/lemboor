@@ -404,6 +404,8 @@
     `;
     const tbody = document.getElementById('riwayatBody');
     tbody.addEventListener('click', (e) => {
+      const recalc = e.target.closest('[data-recalculate]');
+      if (recalc) return recalculatePay(recalc.dataset.recalculate);
       const copy = e.target.closest('[data-copy]');
       if (copy) return duplicateEntry(copy.dataset.copy);
       const editBtn = e.target.closest('button[data-edit-id]');
@@ -528,6 +530,34 @@
     return 0;
   }
 
+  function recalculateButton(entry,pay) {
+    if (pay !== 0 || isPayHidden()) return '';
+    return `<button type="button" class="btn btn-outline btn-sm" data-recalculate="${esc(entry.id)}">Hitung Ulang Nominal</button>`;
+  }
+
+  async function recalculatePay(id) {
+    const data = getOvertime();
+    const entry = data.find(o=>String(o.id)===id);
+    if (!entry || getEffectivePay(entry) !== 0 || isPayHidden()) return;
+    const settings = getSettings();
+    const baseSalary = salaryAt(entry.date,settings);
+    const pay = computeEntryPay(entry.totalHours,entry.category,baseSalary,settings.defaultRate);
+    if (!pay) {
+      toast('Atur gaji yang berlaku pada ' + formatMonthLabel(entry.date.slice(0,6)) + ' di Settings dahulu.', 'warning');
+      return;
+    }
+    const confirmed = await customConfirm(
+      'Ubah nominal lembur ' + formatDateDisplay(entry.date) + ' (' + entry.startTime + '–' + entry.endTime +
+      ') dari Rp 0 menjadi ' + money(pay) + ' berdasarkan tarif bulan tersebut?'
+    );
+    if (!confirmed) return;
+    Object.assign(entry,{baseSalary,pay});
+    await saveOvertime(data);
+    if (currentView === 'kalender') refreshCalendarEntries();
+    if (currentView === 'riwayat') renderRiwayat();
+    toast('Nominal lembur diperbarui.', 'success');
+  }
+
   // --- Dashboard ---
   function renderDashboard() {
     const overtime = getOvertime();
@@ -642,7 +672,8 @@
 
   // --- Input Form ---
   function initInputForm() {
-    const draft = localStorage.getItem('ea_draft');
+    const draft = draftText();
+    draftBaseline = draft;
     if (draft) {
       try {
         const d = JSON.parse(draft);
@@ -753,7 +784,7 @@
         const data = getOvertime();
         data.push(entry);
         await saveOvertime(data);
-        localStorage.removeItem('ea_draft');
+        discardDraft();
         closeEntry(true);
         toast('Lembur berhasil dicatat', 'success');
       };
@@ -815,8 +846,7 @@
       activity: document.getElementById('activity').value
     };
     formDirty = true;
-    markDraft();
-    localStorage.setItem('ea_draft', JSON.stringify(draft));
+    storeDraft(draft);
   }
 
   function resetForm() {
@@ -828,7 +858,7 @@
     syncCategoryFromDate(true);
     setTime24('start', '17:00');
     setTime24('end', '19:00');
-    localStorage.removeItem('ea_draft');
+    discardDraft();
     updateTotalHours();
   }
 
@@ -996,6 +1026,7 @@
           ${!isPayHidden() && !ePay && !salaryAt(e.date,settings,e) ? '<small>Gaji pokok untuk catatan ini belum diisi.</small>' : ''}
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;">
             <div class="event-pay" style="margin-top:0;">${money(ePay)}</div>
+            ${recalculateButton(e,ePay)}
             <div style="display:flex;gap:4px;margin-left:auto;">
               <button type="button" class="btn btn-outline btn-sm" data-edit-id="${esc(e.id)}">Edit</button>
               <button type="button" class="btn btn-danger-ghost btn-sm" data-delete-id="${esc(e.id)}">Hapus</button>
@@ -1036,6 +1067,9 @@
       close();
       openEntry();
     };
+    overlay.querySelectorAll('[data-recalculate]').forEach(btn => {
+      btn.onclick = () => recalculatePay(btn.dataset.recalculate);
+    });
     overlay.querySelectorAll('button[data-delete-id]').forEach(btn => {
       btn.onclick = () => deleteEntry(btn.dataset.deleteId);
     });
@@ -1298,9 +1332,10 @@
         <td class="num">${(Number(o.totalHours) || 0).toFixed(2)}j</td>
         <td><span class="badge ${safeBadge}">${safeCatLabel}</span></td>
         <td>${esc(o.activity) || '-'}</td>
-        <td class="num">${payVal ? money(payVal) : '-'}</td>
+        <td class="num">${money(payVal)}</td>
         <td>
           <div style="display:flex;gap:4px;justify-content:flex-end;">
+            ${recalculateButton(o,payVal)}
             <button class="btn btn-sm" data-copy="${esc(o.id)}">Duplikat</button><button class="btn btn-outline btn-sm" data-edit-id="${esc(o.id)}">Edit</button>
             <button class="btn btn-danger-ghost btn-sm" data-delete-id="${esc(o.id)}">Hapus</button>
           </div>
@@ -1404,6 +1439,8 @@
     if (!confirmed) return;
     await commitData({overtime:[], settings:{}, dirty:false});
     formDirty = false;
+    sessionStorage.removeItem(tabDraftKey);
+    localStorage.setItem('lemboor_reset',genId());
     [aboutKey, 'lemboor_timer', 'draft_changed', STORAGE_KEYS.overtime, STORAGE_KEYS.settings, 'ea_draft', 'ea_last_backup', 'lemboor_theme', 'lemboor_hide_pay'].forEach(k => {
       try { localStorage.removeItem(k); } catch (e) {}
     });
@@ -1435,11 +1472,11 @@
     sel.value = currentYM;
   }
 
-  function exportBackup() {
+  async function exportBackup() {
     try {
-      const s = getSettings();
+      const {settings:s,overtime} = await latestData();
       const ym = document.getElementById('exportMonth')?.value || getLocalDateKey().slice(0, 6);
-      exportToXlsx(getOvertime(), undefined, s.userName || '', ym);
+      exportToXlsx(overtime, undefined, s.userName || '', ym);
       toast('Export Excel (.xlsx) berhasil', 'success');
     } catch (err) {
       toast('Gagal membuat file Excel', 'error');

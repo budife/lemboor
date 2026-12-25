@@ -27,6 +27,36 @@ function getSettings() { return { ...DEFAULT_SETTINGS, ...structuredClone(snapsh
 const saveOvertime = overtime => commitData({ overtime });
 const persistSettings = settings => commitData({ settings });
 
+// Exports must not depend on the revision loaded when a tab opened.
+function latestData() {
+  return new Promise((resolve,reject)=>{
+    const request = database.transaction('data').objectStore('data').get('state');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+// Only mark the version actually exported. A backup does not edit the records.
+function markExported(revision) {
+  return new Promise((resolve,reject)=>{
+    const tx = database.transaction('data','readwrite');
+    const store = tx.objectStore('data');
+    const request = store.get('state');
+    let saved;
+    request.onsuccess = () => {
+      const latest = request.result;
+      if (latest.revision !== revision) return;
+      saved = {...latest,dirty:false};
+      store.put(saved,'state');
+    };
+    tx.oncomplete = () => {
+      if (saved && snapshot.revision <= revision) snapshot = saved;
+      resolve(Boolean(saved));
+    };
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 function transaction(change) {
   const expectedRevision = snapshot?.revision;
   return new Promise((resolve,reject) => {

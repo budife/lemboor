@@ -65,6 +65,17 @@ function writeTimer(timer) {
   updateTimer();
 }
 function activeMs(t) { return Math.max(0,(t.pausedAt || Date.now())-t.start-t.pauses); }
+function timerTimes(timer,end) {
+  const wall = end-timer.start;
+  const minutes = Math.round((wall-timer.pauses)/60000);
+  const span = Math.round(wall/60000);
+  if (minutes < 1 || span >= 1440) return null;
+  // Anchor the start to its displayed minute; derive the end instead of truncating both.
+  const startTime = clockTime(timer.start);
+  const finish = (timeToMinutes(startTime)+span)%1440;
+  const endTime = [Math.floor(finish/60),finish%60].map(n=>String(n).padStart(2,'0')).join(':');
+  return {startTime,endTime,pause:span-minutes};
+}
 async function timerAction(action) {
   const timer = readTimer();
   if (!timer) {
@@ -81,15 +92,13 @@ async function timerAction(action) {
     writeTimer(timer);
   } else if (action === 'finish') {
     const end = timer.pausedAt || Date.now();
-    const minutes = Math.round(activeMs(timer)/60000);
-    if (minutes < 1) return toast('Durasi belum mencapai satu menit setelah pembulatan.','warning');
-    if (end-timer.start >= 86400000) return toast('Sesi 24 jam atau lebih perlu dicatat manual dalam beberapa bagian.','warning');
-    const startTime = clockTime(timer.start);
-    const endTime = clockTime(end);
-    const span = Math.round(calcDurationHours(startTime,endTime)*60);
-    if (!span) return toast('Tunggu hingga menit berikutnya atau catat secara manual.','warning');
+    const times = timerTimes(timer,end);
+    if (!times) return toast(end-timer.start >= 86370000
+      ? 'Sesi yang dibulatkan menjadi 24 jam perlu dicatat dalam beberapa bagian.'
+      : 'Durasi belum mencapai satu menit setelah pembulatan.', 'warning');
+    const {startTime,endTime,pause} = times;
     if (readDraft() && !await customConfirm('Ganti waktu draf dengan hasil timer? Kegiatan tetap disimpan.')) return;
-    if (fillEntry(getLocalDateISO(new Date(timer.start)),startTime,endTime,readDraft()?.activity,Math.max(0,span-minutes))) {
+    if (fillEntry(getLocalDateISO(new Date(timer.start)),startTime,endTime,readDraft()?.activity,pause)) {
       writeTimer(null);
       toast('Waktu masuk ke draf. Periksa lalu simpan lembur.');
     }

@@ -16,13 +16,15 @@
 - Aplikasi memakai tanggal mulai untuk sesi lintas tengah malam. Catatan menyimpan gaji saat dibuat. Mengedit dalam bulan yang sama mempertahankan gaji itu. Pemindahan ke bulan lain atau duplikasi memakai riwayat gaji bulan tujuan. Perubahan gaji tidak menghitung ulang catatan lama.
 - Untuk data lama, gaji awal berlaku sebelum perubahan pertama. Tanpa gaji yang berlaku, estimasi bisa bernilai nol.
 
+Jika catatan lama bernilai Rp 0, tampilkan nominal di Kalender atau Riwayat dan pilih **Hitung Ulang Nominal**. Periksa estimasi sebelum menyetujui. Aplikasi memakai tarif yang berlaku di bulan catatan dan hanya memperbarui catatan yang dipilih.
+
 ## Data dan backup
 
-Catatan dan pengaturan disimpan di IndexedDB. Saat pertama dibuka, aplikasi memindahkan catatan dan pengaturan lama dari localStorage setelah transaksi berhasil. Draf, timer dan preferensi tampilan tetap memakai localStorage. Data terikat pada browser, profil dan alamat situs. Buat cadangan sebelum membersihkan data browser atau pindah perangkat.
+Catatan dan pengaturan disimpan di IndexedDB. Saat pertama dibuka, aplikasi memindahkan catatan dan pengaturan lama dari localStorage setelah transaksi berhasil. Draf aktif memiliki salinan per tab di sessionStorage. Jika ada konflik, simpan draf sebelum menutup tab. Salinan pemulihan draf, timer dan preferensi tampilan memakai localStorage. Data terikat pada browser, profil dan alamat situs. Buat cadangan sebelum membersihkan data browser atau pindah perangkat.
 
 - **Export → Download Backup** menyimpan JSON termasuk gaji, draf dan timer. Opsi enkripsi memakai Web Crypto (AES-GCM 256, PBKDF2-SHA-256, 600.000 iterasi). Gunakan HTTPS atau localhost dan simpan kata sandi sendiri. Aplikasi tidak bisa memulihkannya. Enkripsi ini hanya untuk file cadangan. Menyembunyikan nominal hanya mengubah tampilan.
 - Periksa unduhan. Pengingat muncul ketika catatan, pengaturan, draf atau timer berubah dan unduhan terakhir sudah tujuh hari atau belum pernah dilakukan.
-- **Pulihkan dari File** menampilkan pratinjau. **Gabung** hanya menambah catatan baru tanpa ID sama atau waktu tumpang tindih. **Ganti semua** menimpa catatan dan memulihkan pengaturan, draf, timer dan preferensi yang disertakan.
+- **Pulihkan dari File** menampilkan pratinjau. **Gabung** hanya menambah catatan baru tanpa ID sama atau waktu tumpang tindih. Jika waktu dalam file bertabrakan, gunakan **Gabung** atau perbaiki file. Durasi yang tidak sesuai dengan waktu dan jeda akan ditolak. **Ganti semua** menimpa catatan dan memulihkan pengaturan, draf, timer dan preferensi yang disertakan.
 - Laporan Excel bulanan dibuat lokal tanpa nominal gaji atau uang lembur. Gunakan JSON untuk memulihkan data.
 
 ## Pengembangan

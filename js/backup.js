@@ -59,10 +59,10 @@ async function exportJson() {
   try {
     const password = encrypted ? await askPassword(true) : null;
     if (encrypted && !password) return;
-    const revision = snapshot.revision;
+    const {revision,overtime,settings} = await latestData();
     const now = Date.now();
     const backup = {
-      version:3,exportedAt:new Date(now).toISOString(),overtime:getOvertime(),settings:getSettings(),
+      version:3,exportedAt:new Date(now).toISOString(),overtime,settings:{...DEFAULT_SETTINGS,...settings},
       draft:readDraft(),timer:readTimer(),preferences:{theme:document.documentElement.dataset.theme || 'light',hidePay:isPayHidden(),lastBackup:now}
     };
     const result = encrypted ? await sealBackup(backup,password) : backup;
@@ -71,7 +71,7 @@ async function exportJson() {
     a.download = 'lemboor-' + getLocalDateKey() + (encrypted ? '-terenkripsi' : '') + '.json';
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-    if (snapshot.revision === revision) await commitData({dirty:false});
+    if (!await markExported(revision)) return toast('Ada perubahan saat mengunduh. Buat backup lagi agar data terbaru disertakan.', 'warning');
     localStorage.setItem('ea_last_backup',String(now));
     if (JSON.stringify(backup.draft) === JSON.stringify(readDraft()) && JSON.stringify(backup.timer) === JSON.stringify(readTimer())) localStorage.removeItem('draft_changed');
     refreshReminder();
@@ -104,7 +104,7 @@ function mergePlan(incoming) {
   }
   return {combined,skipped};
 }
-function previewBackup(rows,plan,backup) {
+function previewBackup(rows,plan,backup,conflict) {
   return new Promise(resolve=>{
     const dialog = document.createElement('dialog');
     const dates = rows.map(o=>o.date).sort();
@@ -115,10 +115,10 @@ function previewBackup(rows,plan,backup) {
       <p>${backup.settings ? 'Termasuk pengaturan' : 'Tanpa pengaturan'}${backup.draft ? ', draf' : ''}${backup.timer ? ', timer' : ''}</p>
       <details><summary>Lihat contoh</summary>${rows.slice(0,5).map(o=>`<p>${formatDateDisplay(o.date)} · ${o.startTime}–${o.endTime} · ${esc(o.activity)}</p>`).join('')}</details>
       <p>Gabung menambah ${rows.length-plan.skipped} catatan. ${plan.skipped} duplikat atau bentrok dilewati. Pengaturan lokal tetap.</p>
-      <p>Ganti menimpa ${snapshot.overtime.length} catatan lokal dan memulihkan pengaturan, draf serta timer yang ada di file.</p>
+      <p>${conflict ? 'Waktu antarcatatan di file bertabrakan. Pilih Gabung atau perbaiki file sebelum mengganti semua.' : 'Ganti menimpa ' + snapshot.overtime.length + ' catatan lokal dan memulihkan pengaturan, draf serta timer yang ada di file.'}</p>
       <div class="form-actions"><button class="btn" value="cancel">Batal</button>
       <button class="btn btn-primary" value="merge">Gabung</button>
-      <button class="btn btn-danger" value="replace">Ganti semua</button></div></form>`;
+      <button class="btn btn-danger" value="replace" ${conflict ? 'disabled' : ''}>Ganti semua</button></div></form>`;
     dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue); };
     document.body.append(dialog);
     dialog.showModal();
@@ -136,15 +136,17 @@ async function importJson(event) {
       try { backup = await openBackup(backup,password); }
       catch { return toast('Kata sandi salah atau file rusak.', 'error'); }
     }
-    const rows = validateBackup(backup);
+    const rows = validateBackup(backup,{allowOverlaps:true});
+    const conflict = hasConflicts(rows);
     const plan = mergePlan(rows);
-    const action = await previewBackup(rows,plan,backup);
+    const action = await previewBackup(rows,plan,backup,conflict);
     if (action === 'merge') {
       if (plan.skipped === rows.length) return toast('Tidak ada catatan baru.');
       await saveOvertime(plan.combined);
-    } else if (action === 'replace') {
+    } else if (action === 'replace' && !conflict) {
       if (!await customConfirm('Timpa semua catatan lokal dengan isi file ini?')) return;
       await commitData({overtime:rows, settings:backup.settings || getSettings()});
+      if ('draft' in backup) sessionStorage.removeItem(tabDraftKey);
       for (const [field,key] of [['draft','ea_draft'],['timer','lemboor_timer']]) {
         if (field in backup) {
           if (backup[field]) localStorage.setItem(key,JSON.stringify(backup[field]));
@@ -163,6 +165,6 @@ async function importJson(event) {
     refreshReminder();
     navigateTo('ringkasan');
     toast('Data berhasil dipulihkan','success');
-  } catch { toast('File JSON tidak valid','error'); }
+  } catch (error) { toast(error instanceof RangeError ? error.message : 'File JSON tidak valid','error'); }
   finally { input.value = ''; }
 }
