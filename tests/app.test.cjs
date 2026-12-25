@@ -230,7 +230,30 @@ test('Lemboor production build', async t => {
   assert.equal(await page.inputValue('#date'),await page.evaluate(()=>getLocalDateISO()));
   await page.keyboard.press('Escape');
   await page.waitForSelector('#view-kalender.active');
-  await page.evaluate(()=>{ currentDate = new Date(2026,11,31); render(); });
+  await page.evaluate(async ()=>{
+    currentDate = new Date(2026,11,31);
+    const sample = {id:'cuti-test',date:'20261223',category:'cuti',startTime:'17:00',endTime:'20:00',totalHours:3,baseSalary:1730000};
+    await saveOvertime([...getOvertime(),sample,{...sample,id:'zero-test',date:'20261224',baseSalary:0,pay:0}]);
+    localStorage.setItem('lemboor_hide_pay','1');
+    render();
+  });
+  await page.click('.cal-day[onclick*="20261223"]');
+  const dayPay = '[data-day-modal] .event-pay';
+  assert.equal(await page.textContent(dayPay),'Rp ••••••');
+  await page.click('[data-day-modal] .eye-toggle');
+  assert.equal(await page.textContent(dayPay),'Rp 55.000');
+  assert.match(await page.textContent('[data-day-modal] .modal-subtitle'),/55\.000/);
+  if (process.env.LEMBOOR_SCREEN) await page.screenshot({animations:'disabled',path:process.env.LEMBOOR_SCREEN+'/dayPay.png'});
+  await page.click('[data-day-modal] [data-close]');
+  await page.click('.cal-day[onclick*="20261224"]');
+  assert.equal(await page.textContent(dayPay),'Rp 0');
+  await page.click('[data-day-modal] [data-close]');
+  await page.click('#calStats .eye-toggle');
+  assert.match(await page.textContent('#calStats'),/••••••/);
+  await page.evaluate(async ()=>{
+    await saveOvertime(getOvertime().filter(o=>!o.id.endsWith('-test')));
+    render();
+  });
   for (const mode of ['month','week']) {
     if (mode === 'week') await page.click('#btnWeek');
     const day = mode === 'week' ? '.week-header' : '.cal-day';

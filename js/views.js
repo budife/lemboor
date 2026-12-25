@@ -37,7 +37,11 @@
     if (byId('overtimeForm')) updateTotalHours();
     if (currentView === 'settings') syncSalaryVisibility();
     if (currentView === 'riwayat') renderRiwayat();
-    if (currentView === 'kalender') render();
+    if (currentView === 'kalender') {
+      updateStats();
+      const day = document.querySelector('[data-day-modal]')?.dataset.dayModal;
+      if (day) showDay(day);
+    }
     updateTimer();
   }
 
@@ -947,6 +951,15 @@
     if (cc) cc.innerHTML = html;
   }
 
+  function calendarPay(amount) {
+    const hidden = isPayHidden();
+    const label = hidden ? 'Tampilkan nominal' : 'Sembunyikan nominal';
+    return `<span style="display:inline-flex;align-items:center;gap:4px;">
+      <strong>${money(amount)}</strong>
+      <button class="eye-toggle" type="button" onclick="toggleHidePay()" title="${label}" aria-label="${label}">${hidden ? EYE_SVG : EYE_OFF_SVG}</button>
+    </span>`;
+  }
+
   function showDay(dateKey) {
     // Close any existing day modal
     document.querySelectorAll('.modal-overlay[data-day-modal]').forEach(m => m.remove());
@@ -960,7 +973,7 @@
     const isoDate = `${dateKey.slice(0, 4)}-${dateKey.slice(4, 6)}-${dateKey.slice(6, 8)}`;
 
     const subtitle = entries.length > 0
-      ? `${entries.length} lembur · ${totalH.toFixed(2)} jam${!isPayHidden() && totalPay ? ' · Rp ' + totalPay.toLocaleString('id-ID') : ''}`
+      ? `${entries.length} lembur · ${totalH.toFixed(2)} jam<div>${calendarPay(totalPay)}</div>`
       : 'Belum ada catatan lembur';
 
     let bodyHtml = '';
@@ -980,8 +993,9 @@
             <span class="badge ${safeBadge}">${safeCatLabel}</span>
           </div>
           <div class="event-title">${esc(e.activity) || 'Tanpa keterangan'}</div>
+          ${!isPayHidden() && !ePay && !salaryAt(e.date,settings,e) ? '<small>Gaji pokok untuk catatan ini belum diisi.</small>' : ''}
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;">
-            ${!isPayHidden() && ePay ? `<div class="event-pay" style="margin-top:0;">Rp ${ePay.toLocaleString('id-ID')}</div>` : '<span></span>'}
+            <div class="event-pay" style="margin-top:0;">${money(ePay)}</div>
             <div style="display:flex;gap:4px;margin-left:auto;">
               <button type="button" class="btn btn-outline btn-sm" data-edit-id="${esc(e.id)}">Edit</button>
               <button type="button" class="btn btn-danger-ghost btn-sm" data-delete-id="${esc(e.id)}">Hapus</button>
@@ -1214,7 +1228,7 @@
       const we = overtime.filter(o => o.date >= weekStart && o.date <= weekEnd);
       const th = we.reduce((s, e) => s + (Number(e.totalHours) || 0), 0);
       const tp = we.reduce((s, e) => s + getEffectivePay(e, settings), 0);
-      cs.innerHTML = `<span class="cal-stat">Minggu ini: <strong>${we.length}</strong> lembur</span><span class="cal-stat">Total: <strong>${th.toFixed(1)}</strong> jam</span>` + (!isPayHidden() && tp ? `<span class="cal-stat">Uang: <strong>Rp ${tp.toLocaleString('id-ID')}</strong></span>` : '');
+      cs.innerHTML = `<span class="cal-stat">Minggu ini: <strong>${we.length}</strong> lembur</span><span class="cal-stat">Total: <strong>${th.toFixed(1)}</strong> jam</span>` + `<span class="cal-stat">Uang: ${calendarPay(tp)}</span>`;
       return;
     }
     const monthKey = currentDate.getFullYear() + String(currentDate.getMonth() + 1).padStart(2, '0');
@@ -1222,7 +1236,7 @@
     const th = me.reduce((s, e) => s + (Number(e.totalHours) || 0), 0);
     const tp = me.reduce((s, e) => s + getEffectivePay(e, settings), 0);
     const days = new Set(me.map(o => o.date)).size;
-    cs.innerHTML = `<span class="cal-stat">Bulan ini: <strong>${me.length}</strong> lembur</span><span class="cal-stat">Total: <strong>${th.toFixed(1)}</strong> jam</span><span class="cal-stat">Hari: <strong>${days}</strong></span>` + (!isPayHidden() && tp ? `<span class="cal-stat">Uang: <strong>Rp ${tp.toLocaleString('id-ID')}</strong></span>` : '');
+    cs.innerHTML = `<span class="cal-stat">Bulan ini: <strong>${me.length}</strong> lembur</span><span class="cal-stat">Total: <strong>${th.toFixed(1)}</strong> jam</span><span class="cal-stat">Hari: <strong>${days}</strong></span>` + `<span class="cal-stat">Uang: ${calendarPay(tp)}</span>`;
   }
 
   // --- Riwayat ---
