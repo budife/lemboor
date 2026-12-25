@@ -1388,12 +1388,16 @@ dialog::backdrop { background:#18141088 }
 
 .badge-holiday,.cal-event.cat-holiday,.week-event.cat-holiday { color:var(--cat-holiday); background:var(--cat-holiday-bg); border-color:var(--cat-holiday) }
 .toast:not(:has(button)) { pointer-events:none }
+#view-riwayat .pay-heading { white-space:nowrap; padding-block:4px }
+#historyPay { vertical-align:middle; color:var(--accent) }
 #riwayatBody td { overflow-wrap:anywhere }
 #riwayatBody td:last-child > div { flex-wrap:wrap }
 #riwayatBody td:last-child { min-width:218px }
 @media(max-width:768px) {
   #view-riwayat table, #riwayatBody { display:block }
-  #view-riwayat thead { display:none }
+  #view-riwayat thead, #view-riwayat thead tr { display:block }
+  #view-riwayat th:not(.pay-heading) { display:none }
+  #view-riwayat .pay-heading { display:block; text-align:right; padding-right:0 }
   #riwayatBody tr { display:grid; grid-template-columns:1fr auto; padding:12px 0; border-bottom:1px solid var(--border); gap:5px }
   #riwayatBody td { border:0; padding:2px 0; white-space:normal; font-size:13px }
   #riwayatBody td:first-child { font-weight:600 }

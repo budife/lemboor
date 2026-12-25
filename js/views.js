@@ -403,7 +403,6 @@
         <button class="btn btn-primary btn-sm" onclick="openEntry()">+ Catat Lembur</button>
       </div>
       <div class="filter-bar">
-        <button class="btn btn-sm" onclick="toggleHidePay()" id="historyPay"></button>
         <select class="form-control" id="filterMonth" aria-label="Filter bulan" onchange="riwayatPage=1;renderRiwayat()"></select>
         <select class="form-control" id="filterCat" aria-label="Filter kategori" onchange="riwayatPage=1;renderRiwayat()">
           <option value="">Semua Kategori</option>
@@ -420,7 +419,7 @@
         <div class="table-container">
           <table>
             <thead><tr>
-              <th>Tanggal</th><th>Jam (24j)</th><th>Total</th><th>Kategori</th><th>Kegiatan</th><th>Uang</th><th></th>
+              <th>Tanggal</th><th>Jam (24j)</th><th>Total</th><th>Kategori</th><th>Kegiatan</th><th class="pay-heading">Uang <button type="button" class="eye-toggle" id="historyPay" onclick="toggleHidePay()"></button></th><th></th>
             </tr></thead>
             <tbody id="riwayatBody"></tbody>
           </table>
@@ -1360,7 +1359,11 @@
   let riwayatPage = 1;
   function renderRiwayat() {
     const overtime = getOvertime();
-    byId('historyPay').textContent = isPayHidden() ? 'Tampilkan nominal' : 'Sembunyikan nominal';
+    const eye = byId('historyPay');
+    const hidden = isPayHidden();
+    eye.innerHTML = hidden ? EYE_SVG : EYE_OFF_SVG;
+    eye.title = hidden ? 'Tampilkan nominal' : 'Sembunyikan nominal';
+    eye.setAttribute('aria-label',eye.title);
     const mf = document.getElementById('filterMonth');
     const prevMonthVal = mf ? mf.value : '';
     if (mf) {

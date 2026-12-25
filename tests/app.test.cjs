@@ -220,6 +220,13 @@ test('Lemboor production build', async t => {
     detectCategoryFromISO('2026-12-24'),isPayHidden()
   ]),[1730000,3460000,'holiday','holiday','weekend','weekday',true]);
   await go('riwayat');
+  await page.waitForSelector('.pay-heading #historyPay svg');
+  const payCell = page.locator('#riwayatBody td:nth-child(6)').first();
+  const beforeToggle = await payCell.textContent();
+  await page.click('#historyPay');
+  assert.notEqual(await payCell.textContent(),beforeToggle);
+  await page.click('#historyPay');
+  assert.equal(await payCell.textContent(),beforeToggle);
   await page.click('[data-edit-id="1"]');
   await page.fill('#editActivity','Rilis');
   await page.click('#editOvertimeForm [type=submit]');
@@ -448,6 +455,7 @@ test('Lemboor production build', async t => {
   assert.equal(await page.isVisible('#timerPanel'),false);
   assert.equal(await page.evaluate(()=>!!readTimer()),true);
   await go('riwayat');
+  await page.waitForSelector('.pay-heading #historyPay svg');
   await page.click('#timerToggle');
   await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#timerPanel'),false);
