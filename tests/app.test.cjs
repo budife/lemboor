@@ -419,7 +419,7 @@ test('Lemboor production build', async t => {
   await go('ringkasan');
   const footer = page.locator('.cat-footer');
   assert.equal(await footer.locator('.footer-links a[target="_blank"][aria-label] svg').count(),3);
-  assert.equal(await footer.locator('.footer-links a[href="mailto:budi.indra.ilham@gmail.com"][title="Email"][aria-label] svg').count(),1);
+  assert.equal(await footer.locator('.footer-links a:last-child[href="mailto:budi.indra.ilham@gmail.com"][title="Email"][aria-label] svg').count(),1);
   assert.equal(await footer.locator('.footer-credit').textContent(),'Crafted by budife');
   await footer.scrollIntoViewIfNeeded();
   await page.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
