@@ -1521,8 +1521,8 @@ dialog::backdrop { background:#18141088 }
 .cat-footer small { display:block; font-size:12px; letter-spacing:.02em }
 
 #aboutDialog { width:min(510px,92vw); overscroll-behavior:contain }
-#aboutTitle { font-size:20px; letter-spacing:-.03em }
-#aboutVersion { display:block; margin-top:3px; font-size:12px; font-weight:600; color:var(--accent) }
+#aboutTitle { font-size:24px; letter-spacing:-.03em }
+#aboutVersion { display:block; margin-top:3px; font-size:16px; font-weight:600; color:var(--accent) }
 #aboutIntro, .about-end span { color:var(--text-secondary) }
 #aboutDialog h3 { font-size:15px }
 .about-end { padding-top:16px; border-top:1px solid var(--border); font-size:13px }
