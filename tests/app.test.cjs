@@ -64,10 +64,12 @@ test('Lemboor production build', async t => {
   await t.test('Bell opens a pending draft without moving the page',async()=>{
     const top = () => page.locator('#mainContent').evaluate(el=>el.offsetTop);
     const before = await top();
-    await page.evaluate(()=>{
-      localStorage.setItem('ea_draft',JSON.stringify({activity:'Draft test'}));
-      markDraft();
-    });
+    await page.click('#view-ringkasan .page-header button[onclick="openEntry()"]');
+    await page.fill('#activity','Draft test');
+    assert.equal(await page.isVisible('#noticeCount'),false);
+    page.once('dialog',d=>d.accept());
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#entryDialog',{state:'detached'});
     await page.click('#noticeButton');
     assert.equal(await top(),before);
     assert.equal(await page.textContent('#noticeCount'),'2');
@@ -77,7 +79,7 @@ test('Lemboor production build', async t => {
     await page.click('[onclick="resetForm()"]');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#draftNoticeAction').evaluate(el=>el.hidden),true);
-    await page.evaluate(()=>{localStorage.removeItem('draft_changed');refreshReminder();});
+    assert.equal(await page.isVisible('#noticeCount'),false);
   });
   const checkWidth = async name => {
     const edges = await page.evaluate(() => {
@@ -224,8 +226,13 @@ test('Lemboor production build', async t => {
   await page.click('[data-end="19"]');
   assert.equal(await page.inputValue('#category'),'holiday');
   await page.click('#overtimeForm [type=submit]');
+  await page.click('#cc-cancel');
+  assert.equal(await page.evaluate(()=>byId('draftNoticeAction').hidden),true);
+  await page.click('#overtimeForm [type=submit]');
   await page.click('#cc-ok');
   await page.waitForFunction(()=>getOvertime().length===2);
+  assert.equal(await page.evaluate(()=>readDraft()),null);
+  assert.equal(await page.evaluate(()=>byId('draftNoticeAction').hidden),true);
   assert.equal(await page.evaluate(()=>getOvertime()[1].pay),80000);
   await go('ringkasan');
   await page.selectOption('#dashMonthSelect','202701');

@@ -232,9 +232,11 @@
   function closeEntry(saved = false) {
     const dialog = byId('entryDialog');
     if (!dialog || (!saved && !canLeave())) return false;
-    formDirty = dialog.dataset.previousDirty === 'true';
     dialog.close();
     dialog.remove();
+    formDirty = dialog.dataset.previousDirty === 'true';
+    if (localStorage.getItem('draft_changed') === 'editing' && readDraft()) markDraft();
+    else refreshReminder();
     if (saved) {
       if (currentView === 'ringkasan') renderDashboard();
       if (currentView === 'riwayat') renderRiwayat();
@@ -332,6 +334,7 @@
     document.body.append(container);
     initInputForm();
     enhanceForm();
+    refreshReminder();
     container.showModal();
   }
 
@@ -785,7 +788,6 @@
         data.push(entry);
         await saveOvertime(data);
         discardDraft();
-        refreshReminder();
         closeEntry(true);
         toast('Lembur berhasil dicatat', 'success');
       };

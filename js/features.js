@@ -31,7 +31,7 @@ function storeDraft(draft) {
     byId('overtimeForm').prepend(notice);
   }
   sessionStorage.setItem(tabDraftKey,text);
-  markDraft();
+  if (!localStorage.getItem('draft_changed')) localStorage.setItem('draft_changed','editing');
 }
 function discardDraft() {
   sessionStorage.removeItem(tabDraftKey);

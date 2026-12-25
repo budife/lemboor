@@ -4,10 +4,15 @@ function markDraft() {
 }
 function refreshReminder() {
   const el = byId('backupReminder');
-  const changed = snapshot.dirty || localStorage.getItem('draft_changed');
-  const overdue = Date.now()-Number(localStorage.getItem('ea_last_backup')) >= 7*86400000;
+  const pendingDraft = !byId('entryDialog') && !!readDraft();
+  const lastBackup = Number(localStorage.getItem('ea_last_backup'));
+  const draftChange = localStorage.getItem('draft_changed');
+  const changed = snapshot.dirty || (lastBackup
+    ? draftChange === '1' || (draftChange === 'editing' && pendingDraft)
+    : pendingDraft || readTimer());
+  const overdue = Date.now()-lastBackup >= 7*86400000;
   el.hidden = !changed || !overdue;
-  byId('draftNoticeAction').hidden = !readDraft();
+  byId('draftNoticeAction').hidden = !pendingDraft;
   syncNotices();
 }
 function askPassword(create) {
