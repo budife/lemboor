@@ -418,7 +418,8 @@ test('Lemboor production build', async t => {
   assert.equal(await page.isVisible('#timerPanel'),false);
   await go('ringkasan');
   const footer = page.locator('.cat-footer');
-  assert.equal(await footer.locator('.footer-links a[target="_blank"][aria-label] svg').count(),3);
+  assert.equal(await footer.locator('.footer-links a[target="_blank"][aria-label] svg').count(),4);
+  assert.equal(await footer.locator('.footer-links a[title="LinkedIn"] + a[title="Instagram"]').getAttribute('href'),'https://www.instagram.com/budife.psd/');
   assert.equal(await footer.locator('.footer-links a:last-child[href="mailto:budi.indra.ilham@gmail.com"][title="Email"][aria-label] svg').count(),1);
   assert.equal(await footer.locator('.footer-credit').textContent(),'Crafted by budife');
   await footer.scrollIntoViewIfNeeded();
