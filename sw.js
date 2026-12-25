@@ -1,4 +1,4 @@
-const CACHE_NAME = "lemboor-f0386669eba5d525";
+const CACHE_NAME = "lemboor-4cb43e017bfa801f";
 const ASSETS = [
   './',
   './index.html',

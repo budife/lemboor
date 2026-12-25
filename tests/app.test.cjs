@@ -37,7 +37,7 @@ test('Lemboor production build', async t => {
   await page.waitForSelector('#view-ringkasan.active');
   await page.waitForSelector('#aboutDialog[open]');
   assert.equal(await page.innerText('#aboutTitle'),'Tentang');
-  assert.equal(await page.innerText('#aboutVersion'),'Lemboor versi 1.0.0.0');
+  assert.equal(await page.innerText('#aboutVersion'),'Lemboor versi 1.0.0');
   await page.waitForFunction(()=>byId('commitStatus').textContent.includes('tidak tersedia'));
   assert.equal(await page.locator('#commitList a').count(),6);
   assert.ok(await page.locator('#commitList h4').count()>0);
