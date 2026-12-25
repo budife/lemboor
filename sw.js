@@ -1,5 +1,6 @@
-const CACHE_NAME = "lemboor-v5";
+const CACHE_NAME = "lemboor-v8";
 const ASSETS = [
+  './',
   './index.html',
   './css/style.css',
   './js/app.js',
@@ -21,6 +22,6 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   e.respondWith(
-    caches.match(e.request).then(r => r || fetch(e.request))
+    caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request))
   );
 });
