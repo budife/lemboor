@@ -1460,7 +1460,7 @@ dialog::backdrop { background:#18141088 }
   text-align:center;
   color:var(--text-secondary);
 }
-#playCat { display:block; width:100%; height:clamp(140px, 17vw, 175px) }
+#playCat { display:block; width:100%; height:clamp(70px, 18vw, 118px) }
 @media(max-width:768px) { .cat-footer { padding-inline:16px } }
 
 .footer-credit { font-size:14px; letter-spacing:-.01em }

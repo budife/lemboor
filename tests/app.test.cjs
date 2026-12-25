@@ -30,6 +30,10 @@ test('Lemboor production build', async t => {
   assert.equal(await page.getAttribute('html', 'data-theme'), null);
   await page.waitForSelector('#view-ringkasan.active');
   assert.equal(await page.locator('#playCat').evaluate(el=>el.clientWidth),1064);
+  if (process.env.LEMBOOR_SCREEN) {
+    await page.locator('#playCat').screenshot({path:process.env.LEMBOOR_SCREEN+'/desktopCats.png'});
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  }
   const home = page.url();
   const checkWidth = async name => {
     const edges = await page.evaluate(() => {

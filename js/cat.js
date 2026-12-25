@@ -58,28 +58,16 @@
     pixel('w',x,y);
   }
   const silver = {...palette, k:'#343344', a:'#bdc9d5', o:'#899bad', b:'#637088', w:'#fffaf1'};
-  function drawCat(time,phase,roll,shade,right) {
-    const offset = right ? 1.35 : 0;
-    colors = right ? silver : palette;
-    ctx.save();
-    ctx.translate((right ? 128 : -8)*scale, 3.5*scale);
-    ctx.scale(right ? -.9 : .9,.9);
-    const pulse = Math.pow(Math.cos(Math.PI*phase),36);
-    const breath = Math.sin(time*3.14)*.42;
-    pixel(shade,23,35,37,1);
-    pixel(shade,29,36,25,1);
+  function tailAt(time,offset,stretch=0) {
     // A curved, striped tail with a white tip.
     const tail = Array.from({length:17},(_,i)=>{
       const u = i/16;
-      return [31-14*u+3*Math.sin((time+offset)*2.5+u)*u,29+2*Math.sin(Math.PI*u)-u*u*(12+4*Math.cos((time+offset)*2.5))];
+      return [31-(14+3*stretch)*u+3*Math.sin((time+offset)*2.5+u)*u,29+2*Math.sin(Math.PI*u)-u*u*(12-7*stretch+4*Math.cos((time+offset)*2.5))];
     });
     tail.forEach(([x,y])=>pixel('k',x-2,y-2,5,5));
     tail.forEach(([x,y],i)=>pixel(i>13?'w':i%5<2?'b':'o',x-1,y-1,3,3));
-    sprite(body,28,24);
-    pixel('o',45,29,7,3);
-    sprite(paw,45,31);
-    sprite(paw,47+pulse*6,29-2*Math.sin(phase*Math.PI*2)*pulse);
-    const hx = 39+pulse*1.5+roll, hy = 14+breath+2*pulse;
+  }
+  function face(time,offset,hx,hy) {
     sprite(head,hx,hy);
     const blink = (time+offset)%3.3>3.13;
     for (const x of [7,14]) {
@@ -93,6 +81,24 @@
     pixel('k',hx,hy+12,3);
     pixel('k',hx+17,hy+10,3);
     pixel('k',hx+17,hy+12,2);
+  }
+  function drawCat(time,phase,roll,shade,right) {
+    const offset = right ? 1.35 : 0;
+    colors = right ? silver : palette;
+    ctx.save();
+    ctx.translate((right ? 128 : -8)*scale, 3.5*scale);
+    ctx.scale(right ? -.9 : .9,.9);
+    const pulse = Math.pow(Math.cos(Math.PI*phase),36);
+    const breath = Math.sin(time*3.14)*.42;
+    pixel(shade,23,35,37,1);
+    pixel(shade,29,36,25,1);
+    tailAt(time,offset);
+    sprite(body,28,24);
+    pixel('o',45,29,7,3);
+    sprite(paw,45,31);
+    sprite(paw,47+pulse*6,29-2*Math.sin(phase*Math.PI*2)*pulse);
+    const hx = 39+pulse*1.5+roll, hy = 14+breath+2*pulse;
+    face(time,offset,hx,hy);
     ctx.restore();
     colors = palette;
   }
@@ -123,96 +129,71 @@
     if (phase<.21) star(50+phase*16,22-phase*22,phase<.13?1.5:.6);
     if (roll>.78) star(bx-2,22+Math.sin(time*5),1);
   }
-  const tuxedo = {...palette,k:'#282333',a:'#545166',o:'#413e50',b:'#292739',w:'#ffefcf'};
+  const tuxedo = {...palette,k:'#282333',a:'#928894',o:'#736778',b:'#514958',w:'#ffefcf'};
   const cream = {...palette,k:'#594032',a:'#fff1cc',o:'#e6bc86',b:'#a76845',w:'#fffaf0'};
-  const profile = [
-    '...kk.....kk..',
-    '...kak...kak..',
-    '...kpkkkkapk..',
-    '..koaaaoaaak..',
-    '.koaaaaaaaook.',
-    '.kbaaaaaakwwk.',
-    '.koaaaaaakwwpk',
-    '..koaaaawwwwwk',
-    '...kkwwwwwwkk.',
-    '.....kkkkkk...'
-  ];
-  const back = [
-    '...kkkkkkkkkkk...',
-    '..koaaaaaaaaoakk.',
-    '.koaaaaaaaaaaaawk',
-    'koaaaaaaaaaaaaawk',
-    'koaaaaaaooaaaawwk',
-    '.kooooookkoowwwk.',
-    '..kkkkkk..kkkkk..'
-  ];
-  // Each kitten turns on its own cue. The trailing kitten gets a head start on the return.
-  function chase(time,width,shade,second) {
+  // All four cats share a ground line, the same tabby sprites and the same pixel grid.
+  function runner(time,width,shade,second) {
+    const offset = second ? .9 : 0;
     colors = second ? cream : tuxedo;
-    const pace = Math.max(1, Math.min(2, 340/width));
-    const t = (time*pace + (second ? .12 : 0)) % 16;
-    const half = t % 8;
-    const u = Math.min(1,half/6.7);
-    const along = .5 - .5*Math.cos(Math.PI*u);
-    const travel = t<8 ? along : 1-along;
-    const direction = (t<8 ? 1 : -1)*(half<7.32 ? 1 : -1);
-    const gap = Math.min(56,width*.26);
-    const x = 23+(second ? gap : 0)+(width-46-gap)*travel;
-    const speed = Math.sin(u*Math.PI);
-    const gait = (along*width/25 + (second ? .4 : 0))*Math.PI*2;
-    const stride = Math.sin(gait)*Math.min(1,speed*3);
-    const jump = Math.max(0,1-((half-(second?2.9:3.7))/.45)**2);
-    const rise = 2*stride*stride + 9*jump;
-    const crouch = half>6.7 ? Math.sin((half-6.7)*Math.PI/1.3)**2 : 0;
+    const gap = 45;
+    const distance = width-46-gap;
+    const duration = distance/76 + .75;
+    const lap = time/(duration+1.15);
+    const reverse = Math.floor(lap)%2;
+    const local = (lap%1)*(duration+1.15) - (second === Boolean(reverse) ? .14 : 0);
+    const t = Math.max(0,Math.min(1,local/duration));
+    // Short easing at either end, with a steady sprint between them.
+    const ease = .17;
+    const progress = (t<ease ? t*t/(2*ease) : t>1-ease ?
+      1-(1-t)**2/(2*ease)-ease/2 : t-ease/2)/(1-ease);
+    const speed = Math.min(1,t/ease,(1-t)/ease);
+    const x = 23+(second ? gap : 0)+distance*(reverse ? 1-progress : progress);
+    const turn = Math.max(0,Math.min(1,(local-duration-.24)/.46));
+    const facing = (reverse ? -1 : 1)*(turn<.5 ? 1 : -1);
+    const crouch = Math.sin(turn*Math.PI);
+    const fromCenter = (x-width/2)/Math.min(22,distance*.34);
+    const jump = Math.max(0,1-fromCenter*fromCenter);
+    const gait = progress*distance/27*Math.PI*2+offset;
+    const stride = speed*Math.sin(gait);
+    const lift = jump*6 + (1-jump)*2*stride*stride;
+    const reach = 4*stride*(1-jump) + 4*jump;
     ctx.save();
-    ctx.translate(Math.round(x*scale),Math.round(32*scale));
-    ctx.scale(direction,1);
-    pixel(shade,-12,0,23,1);
-    ctx.translate(0,-Math.round(rise*scale));
-    // Paired legs extend and tuck through the gallop.
-    for (const side of [-1,1]) {
-      const base = side*6;
-      const reach = side*(stride*4+jump*3);
-      for (let j=0;j<5;j++) {
-        const dx = base + reach*j/4;
-        pixel('k',dx-2,-7+j,5,3);
-        pixel('o',dx-1,-7+j,3,2);
-      }
-      pixel('w',base+reach,-2,3,1);
-    }
-    for (let i=0;i<12;i++) {
-      const y = -7 - Math.round(i*.53 + 2*Math.sin(time*4+i*.3)*i/11);
-      pixel('k',-8-i,y-2,3,4);
-      pixel(i>8?'w':i%4<2?'o':'b',-7-i,y-1,2,2);
-    }
-    sprite(back,-9,-10+crouch);
-    pixel(second?'#458979':'#db6266',5,-11+crouch,4,3);
-    sprite(profile,2,-18+2*crouch);
-    pixel('k',11,-13+2*crouch,1,2);
-    if (!second) pixel('s',11,-13+2*crouch);
-    if (jump>.35) star(-13,-18,1);
+    ctx.translate(Math.round(x*scale),Math.round(35*scale));
+    const size = .79;
+    ctx.scale(facing*size,size);
+    ctx.translate(-37*scale,-37*scale);
+    pixel(shade,24+6*jump,37,28-12*jump,1);
+    ctx.translate(0,-Math.round(lift*scale));
+    tailAt(time,offset,speed);
+    // Far paws land half a stride after the near pair.
+    sprite(paw,29+stride*3,33);
+    sprite(paw,42-stride*3,33);
+    pixel('o',27,30,22,5);
+    pixel('o',47,31,6,3);
+    sprite(body,28,24+crouch);
+    sprite(paw,29-reach,33-Math.max(0,stride)*2);
+    sprite(paw,44+reach,33-Math.max(0,-stride)*2);
+    const nod = .45*Math.sin(time*3+offset)+1.6*crouch;
+    face(time,offset,38+speed+stride,13+nod+1.6*jump);
     ctx.restore();
     colors = palette;
   }
   function draw(time) {
-    const width = canvas.width / scale;
+    const width = canvas.width/scale;
     ctx.clearRect(0,0,canvas.width,canvas.height);
-    const dark = document.documentElement.dataset.theme === 'dark';
-    const shade = dark ? '#ffffff26' : '#70412430';
-    for (let x=4;x<width-3;x+=7) pixel(shade,x,33,4,1);
-    for (const fraction of [.06,.27,.74,.94]) {
-      const x = Math.round(width*fraction);
-      pixel('#80955d',x,30,1,3);
-      pixel('#80955d',x-2,31,2);
-      pixel('#80955d',x+1,30,2);
-      pixel(fraction<.5?'#e88873':'#dda54c',x-1,28,3,2);
-      pixel('w',x,28);
-    }
-    chase(time,width,shade,false);
-    chase(time,width,shade,true);
+    const shade = document.documentElement.dataset.theme === 'dark' ? '#ffffff26' : '#70412430';
     ctx.save();
-    ctx.translate(Math.round((width/2-60)*scale),Math.round(29*scale));
+    ctx.translate(0,canvas.height-42*scale);
+    for (let x=3;x<width-4;x+=9) pixel(shade,x,36,3,1);
+    const left = Math.max(0,(width-280)*.12);
+    ctx.save();
+    ctx.translate(Math.round(left*scale),0);
     play(time,shade);
+    ctx.restore();
+    const course = 120+left*1.5;
+    ctx.translate(Math.round(course*scale),0);
+    runner(time,width-course,shade,false);
+    runner(time,width-course,shade,true);
     ctx.restore();
   }
   const interval = 1000/30;
@@ -234,8 +215,8 @@
     const ratio = Math.min(devicePixelRatio,3);
     canvas.width = Math.round(canvas.clientWidth*ratio);
     canvas.height = Math.round(canvas.clientHeight*ratio);
-    scale = canvas.height/70;
-    draw(reduced.matches ? 1.6 : seconds);
+    scale = Math.min(canvas.width/266,canvas.height/46);
+    draw(reduced.matches ? .45 : seconds);
     if (visible && !document.hidden && !reduced.matches) frame = requestAnimationFrame(tick);
   }
   new ResizeObserver(refresh).observe(canvas);
