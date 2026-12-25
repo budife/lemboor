@@ -1,5 +1,5 @@
 // Lemboor — Shared App Logic
-// Data stored in localStorage
+// Legacy keys used for migration and reset
 
 const STORAGE_KEYS = {
   overtime: 'ea_overtime',
@@ -56,34 +56,6 @@ function xmlEsc(s) {
 }
 
 // --- Storage helpers ---
-function loadData(key) {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(key));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (e) {
-    return [];
-  }
-}
-
-function saveData(key, data) {
-  localStorage.setItem(key, JSON.stringify(data));
-}
-
-function getOvertime() { return loadData(STORAGE_KEYS.overtime); }
-function saveOvertime(data) { saveData(STORAGE_KEYS.overtime, Array.isArray(data) ? data : []); }
-
-function getSettings() {
-  try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(STORAGE_KEYS.settings)) };
-  } catch (e) {
-    return { ...DEFAULT_SETTINGS };
-  }
-}
-
-function persistSettings(data) {
-  localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(data));
-}
-
 // --- ID generator ---
 function genId() {
   return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
@@ -192,9 +164,9 @@ function calcOvertimePay(totalHours, category, baseSalary) {
 function getEffectivePay(entry, settings) {
   if (!entry) return 0;
   const savedPay = Number(entry.pay) || 0;
-  if (savedPay > 0) return savedPay;
+  if (savedPay > 0 || (entry.baseSalary != null && entry.pay === 0)) return savedPay;
   const s = settings || getSettings();
-  const baseSalary = Number(s.baseSalary) || 0;
+  const baseSalary = salaryAt(entry.date, s, entry);
   if (baseSalary > 0) return calcOvertimePay(Number(entry.totalHours) || 0, entry.category || 'weekday', baseSalary);
   const legacyRate = Number(entry.rate || s.defaultRate) || 0;
   if (legacyRate > 0) return Math.round((Number(entry.totalHours) || 0) * legacyRate);
@@ -203,6 +175,7 @@ function getEffectivePay(entry, settings) {
 
 function detectCategoryFromISO(isoDate) {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return 'weekday';
+  if (holidays[compactDate(isoDate)]) return "holiday";
   const [y, m, d] = isoDate.split('-').map(Number);
   const day = new Date(y, m - 1, d).getDay();
   return (day === 0 || day === 6) ? 'weekend' : 'weekday';
@@ -221,9 +194,9 @@ function normalizeEntry(raw, settings = getSettings()) {
   const parsedHours = parseFloat(raw.totalHours ?? raw['Total Jam']);
   const totalHours = Number.isFinite(parsedHours) && parsedHours > 0
     ? parsedHours
-    : (startTime && endTime ? calcDurationHours(startTime, endTime) : 0);
+    : (startTime && endTime ? netHours(startTime, endTime,Number(raw.pauseMinutes)||0) : 0);
   const rate = parseFloat(raw.rate ?? raw['Rate']) || 0;
-  const baseSalary = parseFloat(raw.baseSalary ?? raw['Gaji Pokok']) || Number(settings.baseSalary) || 0;
+  const baseSalary = Number(raw.baseSalary ?? raw['Gaji Pokok'] ?? salaryAt(date, settings)) || 0;
   const rawPay = parseFloat(raw.pay ?? raw['Uang Lembur'] ?? raw['Uang Lemboor']);
   const pay = Number.isFinite(rawPay) ? rawPay : (baseSalary > 0 ? calcOvertimePay(totalHours, category, baseSalary) : Math.round(totalHours * rate));
   if (!date || !startTime || !endTime) return null;
@@ -235,6 +208,7 @@ function normalizeEntry(raw, settings = getSettings()) {
     endTime,
     activity: String(raw.activity || raw['Kegiatan'] || raw['Aktivitas'] || '').trim(),
     rate,
+    pauseMinutes: Number(raw.pauseMinutes) || 0,
     baseSalary,
     totalHours,
     pay
@@ -250,10 +224,17 @@ function toast(msg, type = 'info', action = null) {
   const text = document.createElement('span');
   text.textContent = msg;
   el.appendChild(text);
-  const timer = setTimeout(() => el.remove(), 5000);
+  const timer = setTimeout(() => el.remove(), action ? 10000 : 5000);
   if (action) {
     const btn = document.createElement('button');
-    btn.textContent = action.label;
+    let left = 10;
+    const tick = () => {
+      btn.textContent = action.label + ' (' + left-- + ' dtk)';
+      if (left && el.isConnected) setTimeout(tick, 1000);
+    };
+    btn.textContent = action.label + ' (10 dtk)';
+    left = 9;
+    setTimeout(tick, 1000);
     btn.style.cssText = 'background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.4);color:inherit;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:13px;';
     btn.onclick = () => { action.fn(); clearTimeout(timer); el.remove(); };
     el.appendChild(btn);
@@ -417,7 +398,7 @@ function buildStyledXlsxBytes(overtimeList, userName = '', yearMonth = '') {
     const dayObj = new Date(year, monthIdx, d);
     const dow = dayObj.getDay();
     const dayName = DAY_NAMES_ID[dow];
-    const isWeekend = (dow === 0 || dow === 6);
+    const isWeekend = holidays[dateKey] || (dow === 0 || dow === 6);
     const dateLabel = `${String(d).padStart(2, '0')} ${monthShort} ${year}`;
     const dayEntries = byDate[dateKey] || [];
 
@@ -426,7 +407,7 @@ function buildStyledXlsxBytes(overtimeList, userName = '', yearMonth = '') {
       const sCenter = isWeekend ? 12 : (d % 2 === 0 ? 6 : 4);
       const sLeft = isWeekend ? 13 : (d % 2 === 0 ? 7 : 5);
       const sNum = isWeekend ? 14 : (d % 2 === 0 ? 9 : 8);
-      const status = isWeekend ? 'Akhir Pekan' : 'Hari Kerja';
+      const status = holidays[dateKey] ? 'Libur' : isWeekend ? 'Akhir Pekan' : 'Hari Kerja';
       rowsXml += `<row r="${r}" ht="20" customHeight="1">`;
       rowsXml += inlineStr(`A${r}`, dateLabel, sCenter);
       rowsXml += inlineStr(`B${r}`, dayName, sCenter);
@@ -619,10 +600,24 @@ function validateBackup(backup) {
     throw new Error('Invalid backup');
   }
   const settings = backup.settings || getSettings();
+  if (settings.salaries != null && (!Array.isArray(settings.salaries)
+      || settings.salaries.some(x => !record(x) || typeof x.month !== 'string'
+        || !/^\d{4}(0[1-9]|1[0-2])$/.test(x.month) || !Number.isSafeInteger(x.amount) || x.amount < 0))) {
+    throw new Error('Invalid salary history');
+  }
+  if (settings.target != null && (!Number.isFinite(settings.target) || settings.target < 0)) throw new Error('Invalid target');
+  if (settings.baseSalary != null && (!Number.isFinite(Number(settings.baseSalary)) || Number(settings.baseSalary)<0)) throw new Error('Invalid salary');
+  if (backup.draft && backup.draft.pauseMinutes != null &&
+      (!Number.isInteger(backup.draft.pauseMinutes) || backup.draft.pauseMinutes < 0 || backup.draft.pauseMinutes > 1439)) throw new Error('Invalid pause');
+  const t = backup.timer;
+  if (t != null && (!record(t) || ![t.start,t.pauses,t.pausedAt].every(n=>Number.isSafeInteger(n) && n>=0)
+      || !Number.isFinite(new Date(t.start).getTime()))) throw new Error('Invalid timer');
   const ids = new Set();
   return backup.overtime.map(raw => {
     const entry = normalizeEntry(raw, settings);
-    if (!entry || !/^\d{8}$/.test(entry.date) || ids.has(entry.id)
+    if (entry && (!Number.isFinite(entry.pay) || !Number.isFinite(entry.baseSalary) ||
+        entry.pauseMinutes >= Math.round(calcDurationHours(entry.startTime,entry.endTime)*60))) throw new Error('Invalid values');
+    if (!entry || !Number.isInteger(entry.pauseMinutes) || entry.pauseMinutes < 0 || !/^\d{8}$/.test(entry.date) || ids.has(entry.id)
         || entry.startTime === entry.endTime || !(entry.totalHours > 0 && entry.totalHours < 24)) {
       throw new Error('Invalid entry');
     }

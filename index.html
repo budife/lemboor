@@ -7,17 +7,13 @@
   <meta name="description" content="Aplikasi web pribadi untuk mencatat, memantau, dan menghitung lembur.">
   <meta name="theme-color" content="#6b563f" id="themeColorMeta">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%236b563f'/><circle cx='32' cy='32' r='16' fill='none' stroke='%23fdfbf8' stroke-width='4'/><path d='M32 22v11l7 5' fill='none' stroke='%23fdfbf8' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.min.css">
   <link rel="manifest" href="manifest.json">
   <script>
     (function() {
       try {
         var saved = localStorage.getItem('lemboor_theme');
-        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var theme = saved || (prefersDark ? 'dark' : 'light');
+        var theme = saved === 'dark' ? 'dark' : 'light';
         if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
         var meta = document.getElementById('themeColorMeta');
         if (meta) meta.setAttribute('content', theme === 'dark' ? '#141210' : '#6b563f');
@@ -26,12 +22,11 @@
   </script>
 </head>
 <body>
-  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
 
   <div class="app">
     <header class="topbar" role="banner">
       <div class="topbar-inner">
-        <a href="./" class="topbar-brand" onclick="closeSidebar()">
+        <a href="./" class="topbar-brand">
           <span class="brand-mark" aria-hidden="true">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2.5"/></svg>
           </span>
@@ -83,22 +78,72 @@
           <button class="btn btn-outline btn-icon" onclick="toggleTheme()" type="button" aria-label="Ganti tema" title="Ganti tema">
             <span class="theme-icon-slot" aria-hidden="true"></span>
           </button>
-          <button class="hamburger" id="hamburger" onclick="toggleSidebar()" type="button" aria-label="Buka menu" aria-expanded="false">
-            <span></span><span></span><span></span>
-          </button>
         </div>
       </div>
     </header>
 
     <main class="main" id="mainContent">
-      <!-- Views injected here -->
+      <button id="updateApp" class="btn btn-sm" hidden>Versi baru tersedia · Perbarui</button>
+      <button id="backupReminder" class="btn btn-sm" onclick="navigateTo('import')" hidden></button>
     </main>
+    <footer class="cat-footer" aria-label="Tentang Lemboor">
+      <div class="cat-stage">
+        <canvas id="playCat" width="300" height="108" role="img" aria-label="Dua kucing oranye dan abu-abu bermain bola benang"></canvas>
+      </div>
+      <p class="footer-credit">Crafted by <a href="https://github.com/budife" target="_blank" rel="noopener noreferrer">budife</a></p>
+      <nav class="footer-links" aria-label="Profil dan proyek">
+        <a href="https://id.linkedin.com/in/budife" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn budife" title="LinkedIn">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M4 2h16a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><g fill="var(--bg)"><circle cx="7" cy="7" r="1.6"/><path d="M5.6 10h2.8v8.6H5.6zm4.8 0h2.7v1.2c.5-.9 1.5-1.5 2.8-1.5 2.6 0 3.2 1.6 3.2 4v4.9h-2.8v-4.4c0-1.1-.1-2.1-1.5-2.1s-1.6 1.1-1.6 2.1v4.4h-2.8z"/></g></svg>
+        </a>
+        <a href="https://github.com/budife" target="_blank" rel="noopener noreferrer" aria-label="GitHub budife" title="GitHub">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 1.6a10.6 10.6 0 0 0-3.35 20.66c.53.1.72-.23.72-.51v-1.99c-2.95.64-3.57-1.25-3.57-1.25-.48-1.23-1.18-1.56-1.18-1.56-.96-.65.07-.64.07-.64 1.06.07 1.62 1.09 1.62 1.09.95 1.63 2.49 1.16 3.1.89.1-.69.37-1.16.67-1.43-2.35-.26-4.83-1.18-4.83-5.24 0-1.16.42-2.1 1.1-2.85-.11-.27-.47-1.35.11-2.81 0 0 .89-.29 2.92 1.09a10.2 10.2 0 0 1 5.31 0c2.02-1.38 2.91-1.09 2.91-1.09.58 1.46.22 2.54.11 2.81.69.75 1.1 1.69 1.1 2.85 0 4.07-2.48 4.97-4.84 5.24.38.33.72.98.72 1.98v2.91c0 .28.19.61.73.51A10.6 10.6 0 0 0 12 1.6Z"/></svg>
+        </a>
+        <a href="https://github.com/budife/lemboor" target="_blank" rel="noopener noreferrer" aria-label="Kode sumber Lemboor" title="Kode sumber">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
+        </a>
+        <a href="https://github.com/budife/lemboor/issues" target="_blank" rel="noopener noreferrer" aria-label="Saran dan laporan masalah" title="Saran dan laporan masalah">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M7 18l-4 3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7ZM8 8h8m-8 5h5"/></svg>
+        </a>
+      </nav>
+      <small>© <span id="footerYear"></span> Lemboor</small>
+    </footer>
   </div>
+
+  <aside id="timerWidget" aria-label="Timer lembur" hidden>
+    <button type="button" id="timerToggle" aria-controls="timerPanel" aria-expanded="false">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M10 2h4m-2 0v3m6 2 2-2"/><circle cx="12" cy="14" r="8"/><path d="m12 14 3-4"/>
+      </svg>
+      <span id="timerLabel">Timer</span>
+    </button>
+    <section id="timerPanel" hidden>
+      <div class="spread"><strong>Timer lembur</strong>
+        <button class="btn btn-sm" id="timerMinimize" aria-label="Minimalkan timer">−</button>
+      </div>
+      <div id="timerBody"></div>
+    </section>
+  </aside>
 
   <script src="js/app.min.js"></script>
   <script>
+  document.getElementById('footerYear').textContent = new Date().getFullYear();
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    const sw = navigator.serviceWorker;
+    sw.register('./sw.js').then(reg => {
+      const showUpdate = () => {
+        if (!reg.waiting || !sw.controller) return;
+        const button = document.getElementById('updateApp');
+        button.hidden = false;
+        button.onclick = () => {
+          if (!canLeave()) return;
+          formDirty = false;
+          sw.addEventListener('controllerchange', () => location.reload(), { once: true });
+          reg.waiting.postMessage('activate');
+        };
+      };
+      showUpdate();
+      reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', showUpdate));
+    }).catch(() => {});
   }
   </script>
 </body>

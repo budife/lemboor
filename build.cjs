@@ -1,8 +1,13 @@
 const fs = require('node:fs');
 const { transformSync } = require('esbuild');
 
+const fontRoot = 'node_modules/@fontsource-variable/inter/';
+fs.mkdirSync('fonts', { recursive: true });
+fs.copyFileSync(fontRoot + 'files/inter-latin-wght-normal.woff2', 'fonts/inter.woff2');
+fs.copyFileSync(fontRoot + 'LICENSE', 'fonts/Inter-LICENSE.txt');
+
 for (const [loader, files, output] of [
-  ['js', ['js/app.js', 'js/views.js'], 'js/app.min.js'],
+  ['js', ['js/app.js', 'js/data.js', 'js/features.js', 'js/timer.js', 'js/cat.js', 'js/backup.js', 'js/views.js'], 'js/app.min.js'],
   ['css', ['css/style.css'], 'css/style.min.css']
 ]) {
   const source = files.map(file => fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n')).join('\n');
@@ -11,3 +16,13 @@ for (const [loader, files, output] of [
   fs.writeFileSync(output, code);
   console.log(output, Buffer.byteLength(source), '->', Buffer.byteLength(code));
 }
+
+// Update the worker only when the offline assets change.
+const hash = require('node:crypto').createHash('sha256');
+const worker = fs.readFileSync('sw.js','utf8').replaceAll('\r\n','\n');
+for (const [,asset] of worker.matchAll(/'\.\/([^']+)'/g)) {
+  hash.update(asset.endsWith('.woff2') ? fs.readFileSync(asset) :
+    fs.readFileSync(asset,'utf8').replaceAll('\r\n','\n'));
+}
+fs.writeFileSync('sw.js', worker.replace(/^const CACHE_NAME = .*;/,
+  'const CACHE_NAME = "lemboor-' + hash.digest('hex').slice(0,16) + '";'));

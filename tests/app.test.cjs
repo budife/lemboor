@@ -5,30 +5,45 @@ const http = require('node:http');
 const { chromium } = require('playwright-core');
 
 test('Lemboor production build', async t => {
-  const files = { '/': 'index.html', '/index.html': 'index.html', '/js/app.min.js': 'js/app.min.js',
+  const files = { '/fonts/inter.woff2':'fonts/inter.woff2', '/': 'index.html', '/index.html': 'index.html', '/js/app.min.js': 'js/app.min.js',
     '/css/style.min.css': 'css/style.min.css', '/sw.js': 'sw.js', '/manifest.json': 'manifest.json' };
+  let workerUpdate = false;
   const server = http.createServer((req, res) => {
     const file = files[req.url];
     if (!file) return res.writeHead(404).end();
-    const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json' };
+    const mime = { woff2:'font/woff2', html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json' };
     res.setHeader('Content-Type', mime[file.split('.').pop()] + '; charset=utf-8');
+    if (workerUpdate && file === 'sw.js') return res.end(fs.readFileSync(file,'utf8').replace(/lemboor-[a-f0-9]{16}/,'lemboor-test-next'));
     res.end(fs.readFileSync(file));
   });
   server.listen(0, '127.0.0.1');
   t.after(() => server.close());
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge' });
   t.after(() => browser.close());
-  const page = await browser.newPage();
+  const page = await browser.newPage({ colorScheme: 'dark' });
   page.setDefaultTimeout(5000);
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => console.error(error) || errors.push(error.message));
   await page.route('https://**', route => route.abort());
   await page.goto('http://127.0.0.1:' + server.address().port);
   assert.deepEqual(errors, []);
+  assert.equal(await page.getAttribute('html', 'data-theme'), null);
+  await page.waitForSelector('#view-ringkasan.active');
   const home = page.url();
+  const checkWidth = async name => {
+    const edges = await page.evaluate(() => {
+      const header = document.querySelector('.topbar-inner');
+      const bounds = header.getBoundingClientRect();
+      const inset = parseFloat(getComputedStyle(header).paddingLeft);
+      const view = document.querySelector('.view.active').getBoundingClientRect();
+      return { expected: [bounds.left + inset, bounds.right - inset], actual: [view.left,view.right] };
+    });
+    assert.deepEqual(edges.actual, edges.expected, name);
+  };
   for (const name of ['catat', 'kalender', 'riwayat', 'settings', 'ringkasan', 'import']) {
     await page.click('[data-view="' + name + '"]');
     await page.waitForSelector('#view-' + name + '.active');
+    await checkWidth(name);
     assert.equal(page.url(), home);
   }
   assert.equal(page.url(), home);
@@ -43,6 +58,22 @@ test('Lemboor production build', async t => {
   await page.waitForSelector('#view-kalender.active');
   assert.equal(page.url(), home);
   await page.click('[data-view="import"]');
+  await page.click('[data-view="settings"]');
+  const button = page.locator('[onclick="clearAllData()"]');
+  for (const [normal, hover] of [
+    ['rgb(255, 229, 223)', 'rgb(173, 48, 36)'],
+    ['rgb(81, 41, 35)', 'rgb(255, 153, 134)']
+  ]) {
+    await page.mouse.move(0, 0);
+    const checkColor = color => page.waitForFunction(expected =>
+      getComputedStyle(document.querySelector('[onclick="clearAllData()"]')).backgroundColor === expected, color);
+    await checkColor(normal);
+    await button.hover();
+    await checkColor(hover);
+    await page.evaluate(() => toggleTheme());
+    await page.reload();
+  }
+  await page.click('[data-view="import"]');
   const entry = { id: '1', date: '20261231', startTime: '23:00', endTime: '01:00', category: 'weekday' };
   assert.deepEqual(await page.evaluate(o => [
     overlapsEntry('20270101', '00:30', '02:00', o),
@@ -51,14 +82,16 @@ test('Lemboor production build', async t => {
     calcOvertimePay(2, 'weekday', 1730000),
     calcOvertimePay(9, 'weekend', 1730000)
   ], entry), [true, false, 2, 35000, 210000]);
-  const restore = async data => {
+  const restore = async (data,invalid=false) => {
     await page.setInputFiles('#importJsonFile', { name: 'test.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
+    if (invalid) return;
+    await page.click('dialog [value=replace]');
     await page.click('#cc-ok');
     await page.waitForFunction(() => !document.querySelector('#importJsonFile').value);
   };
   await restore({ overtime: [entry], settings: { baseSalary: 1730000 } });
   await page.click('[data-view="import"]');
-  await restore({ overtime: [entry, { ...entry, id: '2', date: '20260230' }] });
+  await restore({ overtime: [entry, { ...entry, id: '2', date: '20260230' }] }, true);
   await page.getByText('File JSON tidak valid', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => getOvertime()[0].pay), 35000);
   for (const [handler, ext] of [['exportBackup', 'xlsx'], ['exportJson', 'json']]) {
@@ -73,9 +106,179 @@ test('Lemboor production build', async t => {
       await restore(JSON.parse(bytes));
     }
   }
+  const go = async name => {
+    await page.click('[data-view="'+name+'"]');
+    await page.waitForSelector('#view-'+name+'.active');
+  };
+  await go('settings');
+  await page.fill('#salaryMonth','2027-01');
+  await page.fill('#baseSalary','3460000');
+  await page.fill('#targetAmount','12');
+  await page.click('[onclick="handleSaveSettings()"]');
+  await page.waitForFunction(()=>getSettings().target === 12);
+  assert.deepEqual(await page.evaluate(()=>[
+    salaryAt('20261231'),salaryAt('20270101'),detectCategoryFromISO('2027-03-10'),
+    detectCategoryFromISO('2026-12-25'),detectCategoryFromISO('2026-12-26'),
+    detectCategoryFromISO('2026-12-24'),isPayHidden()
+  ]),[1730000,3460000,'holiday','holiday','weekend','weekday',true]);
+  await go('riwayat');
+  await page.click('[data-edit-id="1"]');
+  await page.fill('#editActivity','Rilis');
+  await page.click('#editOvertimeForm [type=submit]');
+  await page.waitForFunction(()=>getOvertime()[0].activity==='Rilis');
+  assert.equal(await page.evaluate(()=>getOvertime()[0].pay),35000);
+  await page.click('[data-copy="1"]');
+  await page.fill('#date','2027-01-01');
+  await page.click('[data-end="19"]');
+  assert.equal(await page.inputValue('#category'),'holiday');
+  await page.click('#overtimeForm [type=submit]');
+  await page.click('#cc-ok');
+  await page.waitForFunction(()=>getOvertime().length===2);
+  assert.equal(await page.evaluate(()=>getOvertime()[1].pay),80000);
+  await go('ringkasan');
+  await page.selectOption('#dashMonthSelect','202701');
+  assert.equal(await page.locator('.trend').count(),12);
+  assert.equal(await page.locator('.goals progress').getAttribute('value'),'2');
+  await go('import');
+  assert.deepEqual(await page.evaluate(async ()=>{
+    const backup = {overtime:getOvertime(),settings:getSettings()};
+    const sealed = await sealBackup(backup,'test-passphrase');
+    const restored = await openBackup(sealed,'test-passphrase');
+    let rejected = false;
+    try { await openBackup(sealed,'incorrect-password'); } catch { rejected=true; }
+    const plan = mergePlan(validateBackup(restored));
+    return [plan.skipped,plan.combined.length,rejected];
+  }),[2,2,true]);
+  await page.check('#encryptBackup');
+  const encryptedFile = page.waitForEvent('download');
+  await page.click('[onclick="exportJson()"]');
+  for (const field of await page.locator('dialog input').all()) await field.fill('test-passphrase');
+  await page.click('dialog [value=ok]');
+  const data = fs.readFileSync(await (await encryptedFile).path());
+  assert.equal(JSON.parse(data).encrypted,'lemboor-v1');
+  await page.setInputFiles('#importJsonFile',{name:'encrypted.json',mimeType:'application/json',buffer:data});
+  await page.fill('dialog input','test-passphrase');
+  await page.click('dialog [value=ok]');
+  await page.click('dialog [value=merge]');
+  await page.waitForFunction(()=>!byId('importJsonFile').value);
+  assert.equal(await page.evaluate(()=>getOvertime().length),2);
+  const incoming = {overtime:[entry,{...entry,date:'20270201',id:'new'}]};
+  await page.setInputFiles('#importJsonFile',{name:'merge.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(incoming))});
+  await page.click('dialog [value=merge]');
+  await page.waitForFunction(()=>getOvertime().length===3);
+  await go('settings');
+  await page.click('.card-danger summary');
+  await page.selectOption('#periodKind','4');
+  await page.selectOption('#removePeriod','2027');
+  await page.click('[onclick="removePeriodData()"]');
+  await page.click('#cc-ok');
+  await page.waitForFunction(()=>getOvertime().length===1);
+  await page.getByText(/Urungkan/).click();
+  await page.waitForFunction(()=>getOvertime().length===3);
+  await go('ringkasan');
+  await page.evaluate(()=>{
+    const start = new Date().setHours(8,0,0,0);
+    writeTimer({start,pausedAt:start+7200000,pauses:900000});
+  });
+  await page.reload();
+  await page.waitForSelector('#timerToggle');
+  assert.equal(await page.isVisible('#timerPanel'),false);
+  assert.match(await page.textContent('#timerLabel'),/01:45:00/);
+  await page.click('#timerToggle');
+  await page.waitForSelector('#elapsed');
+  assert.equal(await page.textContent('#elapsed'),'01:45:00');
+  await page.getByText('Selesai',{exact:true}).click();
+  await page.waitForSelector('#view-catat.active');
+  assert.equal(await page.textContent('#totalHours'),'1.75 jam');
+  page.once('dialog',d=>d.dismiss());
+  await page.click('[data-view="settings"]');
+  assert.equal(await page.locator('#view-catat.active').count(),1);
+  await page.click('[onclick="resetForm()"]');
+  await page.setViewportSize({width:360,height:780});
+  await page.locator('.toast').evaluateAll(messages=>messages.forEach(m=>m.remove()));
+  for (const view of ['ringkasan','settings','kalender','import','riwayat','catat']) {
+    await go(view);
+    await checkWidth(view);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),360,view);
+    if (process.env.LEMBOOR_SCREEN) await page.screenshot({animations:'disabled', fullPage:true, path:process.env.LEMBOOR_SCREEN+'/'+view+'.png'});
+  }
+  await go('ringkasan');
+  await page.locator('#view-ringkasan').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)).then(()=>true));
+  const before = await page.locator('#view-ringkasan').boundingBox();
+  await page.click('#timerToggle');
+  assert.deepEqual(await page.locator('#view-ringkasan').boundingBox(),before);
+  await page.click('#timerBody .btn-primary');
+  if (process.env.LEMBOOR_SCREEN) await page.screenshot({path:process.env.LEMBOOR_SCREEN+'/timer.png'});
+  await page.click('#timerMinimize');
+  assert.equal(await page.isVisible('#timerPanel'),false);
+  assert.equal(await page.evaluate(()=>!!readTimer()),true);
+  await go('riwayat');
+  await page.click('#timerToggle');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#timerPanel'),false);
+  await page.click('#timerToggle');
+  await page.click('#timerBody .btn-danger-ghost');
+  await page.click('#cc-ok');
+  await page.waitForSelector('#timerWidget[data-mode=idle]');
+  assert.equal(await page.isVisible('#timerPanel'),false);
+  await go('ringkasan');
+  const footer = page.locator('.cat-footer');
+  assert.equal(await footer.locator('.footer-links a[target="_blank"][aria-label] svg').count(),4);
+  assert.equal(await footer.locator('.footer-credit').textContent(),'Crafted by budife');
+  await footer.scrollIntoViewIfNeeded();
+  await page.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
+  assert.ok(await footer.locator('small').evaluate(el=>el.getBoundingClientRect().bottom <= innerHeight-68));
+  if (process.env.LEMBOOR_SCREEN) await footer.screenshot({path:process.env.LEMBOOR_SCREEN+'/footer.png'});
+  const cat = page.locator('#playCat');
+  await cat.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=> {
+    const footer = document.querySelector('#playCat');
+    return footer.getBoundingClientRect().bottom <= innerHeight - 68;
+  });
+  const pixels = () => cat.evaluate(el=>el.toDataURL());
+  const firstFrame = await pixels();
+  await page.waitForFunction(first=>document.querySelector('#playCat').toDataURL()!==first,firstFrame);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const settle = () => page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
+  await settle();
+  const still = await pixels();
+  await settle();
+  assert.equal(await pixels(),still);
+  if (process.env.LEMBOOR_SCREEN) await cat.screenshot({path:process.env.LEMBOOR_SCREEN+'/playCat.png'});
+  const migrated = await browser.newPage();
+  await migrated.addInitScript(o=>{
+    if (!localStorage.getItem('migrated')) {
+      localStorage.setItem('ea_overtime',JSON.stringify([o]));
+      localStorage.setItem('ea_settings',JSON.stringify({baseSalary:1730000}));
+      localStorage.setItem('migrated','yes');
+    }
+  },{...entry,pay:35000,totalHours:2});
+  await migrated.goto(home);
+  await migrated.waitForSelector('#view-ringkasan.active');
+  await migrated.reload();
+  await migrated.waitForSelector('#view-ringkasan.active');
+  assert.deepEqual(await migrated.evaluate(()=>[getOvertime().length,getSettings().baseSalary,localStorage.getItem('ea_overtime')]),[1,1730000,null]);
+  await migrated.close();
+  workerUpdate = true;
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.ready;
+    await reg.update();
+  });
+  await page.waitForSelector('#updateApp:visible');
+  await Promise.all([page.waitForEvent('load'),page.click('#updateApp')]);
+  await page.waitForSelector('#view-ringkasan.active');
+  assert.equal(await page.evaluate(()=>getOvertime().length),3);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.context().setOffline(true);
   await page.reload();
   await page.waitForSelector('#view-ringkasan.active');
+  assert.equal(await page.evaluate(()=>getOvertime().length),3);
+  await go('settings');
+  await page.click('[onclick="clearAllData()"]');
+  await page.click('#cc-ok');
+  await page.waitForSelector('#view-ringkasan.active');
+  await page.reload();
+  await page.waitForSelector('#view-ringkasan.active');
+  assert.equal(await page.evaluate(()=>getOvertime().length),0);
   assert.deepEqual(errors, []);
 });

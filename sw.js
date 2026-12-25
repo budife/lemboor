@@ -1,15 +1,20 @@
-const CACHE_NAME = "lemboor-v18";
+const CACHE_NAME = "lemboor-baf54f41e162a64d";
 const ASSETS = [
   './',
   './index.html',
   './css/style.min.css',
   './js/app.min.js',
+  './fonts/inter.woff2',
   './manifest.json'
 ];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));
-  self.skipWaiting();
+
+});
+
+self.addEventListener('message', e => {
+  if (e.data === 'activate') e.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', e => {
@@ -21,6 +26,6 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request))
+    caches.match(e.request, { cacheName: CACHE_NAME, ignoreSearch: true }).then(r => r || fetch(e.request))
   );
 });

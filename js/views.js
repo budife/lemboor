@@ -36,6 +36,9 @@
     if (currentView === 'ringkasan') renderDashboard();
     if (currentView === 'catat') updateTotalHours();
     if (currentView === 'settings') syncSalaryVisibility();
+    if (currentView === 'riwayat') renderRiwayat();
+    if (currentView === 'kalender') render();
+    updateTimer();
   }
 
   function formatThousandsID(val) {
@@ -94,6 +97,14 @@
   }
 
   function navigateTo(viewName, replace = false) {
+    if (!snapshot) return;
+    if (!canLeave()) {
+      if (replace) history.pushState({view:currentView}, '', location.pathname);
+      return;
+    }
+    formDirty = false;
+    setTimerOpen(false);
+    document.querySelectorAll('.modal-overlay').forEach(m => m.remove());
     if (!Object.prototype.hasOwnProperty.call(views, viewName)) viewName = 'ringkasan';
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     let viewEl = document.getElementById('view-' + viewName);
@@ -123,7 +134,8 @@
     currentView = viewName;
     try { history[method]({ view: viewName }, '', location.pathname); } catch {}
     try { sessionStorage.setItem('lemboor_view', viewName); } catch {}
-    window.scrollTo(0, 0);
+    updateTimer();
+    window.scrollTo({top:0,behavior:'instant'});
   }
 
   function restoreView() {
@@ -145,13 +157,11 @@
         e.preventDefault();
         navigateTo(targetView);
       }
-      if (window.innerWidth <= 768) closeSidebar();
     });
   });
   document.querySelector('.topbar-brand')?.addEventListener('click', (e) => {
     e.preventDefault();
     navigateTo('ringkasan');
-    closeSidebar();
   });
 
   // --- View: Ringkasan ---
@@ -191,6 +201,7 @@
         </div>
       </div>
       <div class="card-grid" id="stats"></div>
+      <div id="insights"></div>
       <div class="dashboard-grid">
         <div class="card">
           <h3 class="card-title">Lembur per Bulan</h3>
@@ -214,7 +225,6 @@
 
   // --- View: Catat Lembur ---
   registerView('catat', function(container) {
-    container.classList.add('view-narrow');
     container.innerHTML = `
       <div class="page-header">
         <div>
@@ -224,6 +234,16 @@
       </div>
       <div class="card">
         <form id="overtimeForm">
+          <div class="pay-preview"><output id="totalHours" aria-label="Durasi"></output>
+            <div>
+              <div class="pay-preview-label">Estimasi Uang Lembur</div>
+              <span class="form-hint" id="payFormulaHint" style="margin-top:2px;"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div class="pay-preview-value" id="estimatedPayDisplay">Rp 0</div>
+              <button type="button" class="eye-toggle" id="payEyeToggle" onclick="toggleHidePay()" aria-label="Sembunyikan uang lembur" title="Sembunyikan / tampilkan"></button>
+            </div>
+          </div>
           <div class="form-row">
             <div class="form-group">
               <label for="date">Tanggal</label>
@@ -234,7 +254,7 @@
               <select class="form-control" id="category">
                 <option value="weekday">Hari Kerja</option>
                 <option value="weekend">Akhir Pekan</option>
-                <option value="cuti">Cuti</option>
+                <option value="holiday">Libur nasional</option><option value="cuti">Cuti</option>
               </select>
               <span class="form-hint" id="categoryHint">Otomatis dari tanggal (kecuali Cuti).</span>
             </div>
@@ -257,24 +277,10 @@
               </div>
             </div>
           </div>
-          <div class="form-row">
+          <div>
             <div class="form-group">
               <label for="activity">Kegiatan / Deskripsi</label>
-              <input type="text" class="form-control" id="activity" placeholder="Misal: Deploy rilis v2.4">
-            </div>
-            <div class="form-group">
-              <label for="totalHours">Total Jam</label>
-              <input type="text" class="form-control" id="totalHours" readonly placeholder="0.00 jam">
-            </div>
-          </div>
-          <div class="pay-preview">
-            <div>
-              <div class="pay-preview-label">Estimasi Uang Lembur</div>
-              <span class="form-hint" id="payFormulaHint" style="margin-top:2px;"></span>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <div class="pay-preview-value" id="estimatedPayDisplay">Rp 0</div>
-              <button type="button" class="eye-toggle" id="payEyeToggle" onclick="toggleHidePay()" aria-label="Sembunyikan uang lembur" title="Sembunyikan / tampilkan"></button>
+              <input type="text" class="form-control" id="activity" list="activities" autocomplete="off" placeholder="Misal: Deploy rilis v2.4">
             </div>
           </div>
           <div class="form-actions">
@@ -285,6 +291,7 @@
       </div>
     `;
     initInputForm();
+    enhanceForm();
   });
 
   // --- View: Kalender ---
@@ -312,6 +319,7 @@
       </div>
       <div class="cal-stats" id="calStats"></div>
       <div id="calendarContainer"></div>
+      <p class="form-hint">Warna lebih pekat menunjukkan lebih banyak jam lembur. Libur nasional 2026–2027 mengikuti SKB, tanpa cuti bersama.</p>
     `;
     setView('month');
   });
@@ -326,12 +334,16 @@
         </div>
       </div>
       <div class="filter-bar">
+        <button class="btn btn-sm" onclick="toggleHidePay()" id="historyPay"></button>
         <select class="form-control" id="filterMonth" aria-label="Filter bulan" onchange="riwayatPage=1;renderRiwayat()"></select>
         <select class="form-control" id="filterCat" aria-label="Filter kategori" onchange="riwayatPage=1;renderRiwayat()">
           <option value="">Semua Kategori</option>
           <option value="weekday">Hari Kerja</option>
           <option value="weekend">Akhir Pekan</option>
-          <option value="cuti">Cuti</option>
+          <option value="holiday">Libur nasional</option><option value="cuti">Cuti</option>
+        </select>
+        <select id="sortOrder" class="form-control" aria-label="Urutkan riwayat" onchange="riwayatPage=1;renderRiwayat()">
+          <option value="new">Terbaru</option><option value="old">Terlama</option><option value="long">Durasi terlama</option><option value="pay">Nominal terbesar</option>
         </select>
         <input type="text" class="form-control filter-search" id="filterSearch" aria-label="Cari kegiatan" placeholder="Cari kegiatan..." oninput="riwayatPage=1;renderRiwayat()">
       </div>
@@ -349,6 +361,8 @@
     `;
     const tbody = document.getElementById('riwayatBody');
     tbody.addEventListener('click', (e) => {
+      const copy = e.target.closest('[data-copy]');
+      if (copy) return duplicateEntry(copy.dataset.copy);
       const editBtn = e.target.closest('button[data-edit-id]');
       if (editBtn) { openEditModal(editBtn.dataset.editId, () => renderRiwayat()); return; }
       const delBtn = e.target.closest('button[data-delete-id]');
@@ -359,9 +373,9 @@
 
   // --- View: Import/Export ---
   registerView('import', function(container) {
-    const otCount = getOvertime().length;
+    const otCount = snapshot.overtime.length;
     const s = getSettings();
-    const hasSalary = Number(s.baseSalary) > 0;
+    const hasSalary = salaryAt(getLocalDateISO(),s) > 0;
     const lastBackupRaw = localStorage.getItem('ea_last_backup');
     const lastBackupText = lastBackupRaw
       ? new Date(parseInt(lastBackupRaw, 10)).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -385,9 +399,9 @@
       <div class="io-grid">
         <div class="card">
           <h3 class="card-title">Backup &amp; Pulihkan (JSON)</h3>
-          <p style="color:var(--text-muted);font-size:13.5px;margin-bottom:16px;">Menyimpan <strong>semua isi aplikasi</strong>: catatan lembur, pengaturan (nama &amp; gaji pokok), draft form, dan preferensi tampilan. Cocok untuk cadangan penuh atau pindah perangkat.</p>
+          <p style="color:var(--text-muted);font-size:13.5px;margin-bottom:16px;">Menyimpan <strong>semua isi aplikasi</strong>: catatan lembur, pengaturan (nama &amp; gaji pokok), draf, timer, dan preferensi tampilan. Cocok untuk cadangan penuh atau pindah perangkat.</p>
           <div class="io-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-primary" onclick="exportJson()">Download Backup (.json)</button>
+            <label class="choice"><input type="checkbox" id="encryptBackup"> Enkripsi dengan kata sandi</label><button class="btn btn-primary" onclick="exportJson()">Download Backup (.json)</button>
             <button class="btn btn-outline" onclick="document.getElementById('importJsonFile').click()">Pulihkan dari File (.json)</button>
             <input type="file" id="importJsonFile" accept=".json" style="display:none;" onchange="importJson(event)">
           </div>
@@ -410,7 +424,6 @@
 
   // --- View: Settings ---
   registerView('settings', function(container) {
-    container.classList.add('view-narrow');
     container.innerHTML = `
       <div class="page-header">
         <div>
@@ -458,6 +471,7 @@
       </div>
     `;
     loadSettings();
+    settingsExtras();
   });
 
   // --- Shared view logic ---
@@ -530,6 +544,7 @@
 
     const selY = parseInt(dashboardMonth.slice(0, 4), 10);
     const selM = parseInt(dashboardMonth.slice(4, 6), 10) - 1;
+    renderInsights(selY, selM, overtime, settings, totalHours, totalPay);
     const months = [];
     for (let i = 5; i >= 0; i--) {
       const d = new Date(selY, selM - i, 1);
@@ -550,9 +565,9 @@
       </div>
     `).join('') : '<div class="empty-state"><p>Belum ada data lembur 6 bulan terakhir.</p><button class="btn btn-primary btn-sm" onclick="navigateTo(\'catat\')">+ Catat Lembur</button></div>';
 
-    const cats = { weekday: 0, weekend: 0, cuti: 0 };
+    const cats = { weekday: 0, weekend: 0, cuti: 0, holiday: 0 };
     thisMonth.forEach(o => {
-      const key = (o.category === 'weekend' || o.category === 'holiday') ? 'weekend' : (o.category === 'cuti' ? 'cuti' : 'weekday');
+      const key = CAT_LABELS[o.category] ? o.category : 'weekday';
       cats[key] += Number(o.totalHours) || 0;
     });
     const catTotal = Object.values(cats).reduce((a, b) => a + b, 0) || 1;
@@ -578,7 +593,7 @@
     if (hintEl) {
       hintEl.textContent = catEl.value === 'cuti'
         ? 'Cuti (perhitungan sama dengan Hari Kerja).'
-        : `Terdeteksi otomatis: ${CAT_LABELS[detected]}.`;
+        : `Terdeteksi otomatis: ${holidays[compactDate(dateVal)] || CAT_LABELS[detected]}.`;
     }
   }
 
@@ -589,7 +604,7 @@
       try {
         const d = JSON.parse(draft);
         document.getElementById('date').value = d.date || getLocalDateISO();
-        if (d.category === 'cuti') document.getElementById('category').value = 'cuti';
+        if (CAT_LABELS[d.category]) document.getElementById('category').value = d.category;
         else syncCategoryFromDate(true);
         setTime24('start', d.startTime || '17:00');
         setTime24('end', d.endTime || '19:00');
@@ -613,6 +628,7 @@
       syncCategoryFromDate(true);
     }
 
+    setPause(readDraft()?.pauseMinutes || 0);
     updateTotalHours();
 
     const dateEl = document.getElementById('date');
@@ -659,8 +675,8 @@
         if (!date) { toast('Tanggal harus diisi', 'error'); return; }
         if (!startTime || !endTime) { toast('Jam mulai dan selesai harus diisi', 'error'); return; }
 
-        const total = calcDurationHours(startTime, endTime);
-        if (total === 0) { toast('Jam selesai harus berbeda dari jam mulai', 'error'); return; }
+        const total = netHours(startTime,endTime,formPause());
+        if (total <= 0) { toast('Durasi aktif harus lebih dari nol', 'error'); return; }
         if (total > 24) { toast('Durasi tidak valid', 'error'); return; }
 
         const dateKey = date.replace(/-/g, '');
@@ -675,7 +691,7 @@
         if (!confirmed) return;
 
         const currentSettings = getSettings();
-        const baseSalary = Number(currentSettings.baseSalary) || 0;
+        const baseSalary = salaryAt(dateKey,currentSettings);
         const legacyRate = Number(currentSettings.defaultRate) || 0;
         const pay = computeEntryPay(total, category, baseSalary, legacyRate);
 
@@ -687,13 +703,13 @@
           endTime,
           activity: document.getElementById('activity').value.trim(),
           baseSalary,
+          pauseMinutes: formPause(),
           totalHours: total,
           pay
         };
         const data = getOvertime();
         data.push(entry);
-        saveOvertime(data);
-        localStorage.removeItem('ea_draft');
+        await saveOvertime(data);
         toast('Lembur berhasil dicatat', 'success');
         resetForm();
       };
@@ -709,7 +725,7 @@
     if (!totalEl) return;
 
     const currentSettings = getSettings();
-    const baseSalary = Number(currentSettings.baseSalary) || 0;
+    const baseSalary = salaryAt(byId('date').value,currentSettings);
     const legacyRate = Number(currentSettings.defaultRate) || 0;
     const hidden = isPayHidden();
     const eyeBtn = document.getElementById('payEyeToggle');
@@ -738,7 +754,7 @@
       if (payDisplay) payDisplay.textContent = hidden ? 'Rp ••••••' : 'Rp 0';
       return;
     }
-    const total = calcDurationHours(s, e);
+    const total = netHours(s,e,formPause());
     totalEl.value = total.toFixed(2) + ' jam';
     const cat = document.getElementById('category')?.value || 'weekday';
     const pay = computeEntryPay(total, cat, baseSalary, legacyRate);
@@ -747,17 +763,23 @@
 
   function saveDraft() {
     const draft = {
+      pauseMinutes: formPause(),
       date: document.getElementById('date').value,
       category: document.getElementById('category').value,
       startTime: getTime24('start'),
       endTime: getTime24('end'),
       activity: document.getElementById('activity').value
     };
+    formDirty = true;
+    markDraft();
     localStorage.setItem('ea_draft', JSON.stringify(draft));
   }
 
   function resetForm() {
+    formDirty = false;
+    setPause(0);
     document.getElementById('overtimeForm').reset();
+    if (readDraft()) markDraft();
     document.getElementById('date').value = getLocalDateISO();
     syncCategoryFromDate(true);
     setTime24('start', '17:00');
@@ -777,12 +799,12 @@
     render();
   }
   function prevPeriod() {
-    if (viewMode === 'month') currentDate.setMonth(currentDate.getMonth() - 1);
+    if (viewMode === 'month') currentDate.setMonth(currentDate.getMonth() - 1,1);
     else currentDate.setDate(currentDate.getDate() - 7);
     render();
   }
   function nextPeriod() {
-    if (viewMode === 'month') currentDate.setMonth(currentDate.getMonth() + 1);
+    if (viewMode === 'month') currentDate.setMonth(currentDate.getMonth() + 1,1);
     else currentDate.setDate(currentDate.getDate() + 7);
     render();
   }
@@ -815,7 +837,9 @@
       let cls = 'cal-day';
       if (isToday) cls += ' today';
       if (entries.length) cls += ' has-ot';
-      html += `<div class="${cls}" role="button" tabindex="0" onclick="showDay('${dateKey}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showDay('${dateKey}');}"><div class="day-num">${d}</div>`;
+      const heat = Math.min(75, Math.round(entries.reduce((n,o) => n + o.totalHours,0)*9));
+      const holiday = holidays[dateKey];
+      html += `<div class="${cls}" style="--heat:${heat}%" title="${holiday || ''}" role="button" tabindex="0" onclick="showDay('${dateKey}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showDay('${dateKey}');}"><div class="day-num">${d}</div>${holiday ? '<small class="holiday">' + holiday + '</small>' : ''}`;
       entries.slice(0, 3).forEach(e => {
         const safeCat = CAT_CLASS[e.category] || 'cat-weekday';
         const tStart = esc(normalizeTime24(e.startTime));
@@ -858,6 +882,7 @@
       html += `<div class="week-header${isToday ? ' today' : ''}" role="button" tabindex="0" onclick="showDay('${dateKey}')" style="cursor:pointer;">
         <div class="day-name">${esc(day.toLocaleString('id-ID', { weekday: 'short' }))}</div>
         <div class="day-num">${day.getDate()}</div>
+        ${holidays[dateKey] ? '<small class="holiday">'+holidays[dateKey]+'</small>' : ''}
       </div>`;
     }
     for (let h = 0; h <= 23; h++) {
@@ -895,7 +920,7 @@
     const isoDate = `${dateKey.slice(0, 4)}-${dateKey.slice(4, 6)}-${dateKey.slice(6, 8)}`;
 
     const subtitle = entries.length > 0
-      ? `${entries.length} lembur · ${totalH.toFixed(2)} jam${totalPay ? ' · Rp ' + totalPay.toLocaleString('id-ID') : ''}`
+      ? `${entries.length} lembur · ${totalH.toFixed(2)} jam${!isPayHidden() && totalPay ? ' · Rp ' + totalPay.toLocaleString('id-ID') : ''}`
       : 'Belum ada catatan lembur';
 
     let bodyHtml = '';
@@ -916,7 +941,7 @@
           </div>
           <div class="event-title">${esc(e.activity) || 'Tanpa keterangan'}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
-            ${ePay ? `<div class="event-pay" style="margin-top:0;">Rp ${ePay.toLocaleString('id-ID')}</div>` : '<span></span>'}
+            ${!isPayHidden() && ePay ? `<div class="event-pay" style="margin-top:0;">Rp ${ePay.toLocaleString('id-ID')}</div>` : '<span></span>'}
             <button type="button" class="btn btn-outline btn-sm" data-edit-id="${esc(e.id)}">Edit</button>
           </div>
         </div>`;
@@ -933,7 +958,7 @@
       <div class="modal" style="max-width:460px;">
         <div class="modal-header">
           <div>
-            <h3>${formatDateDisplay(dateKey)}</h3>
+            <h3>${formatDateDisplay(dateKey)} ${holidays[dateKey] || ''}</h3>
             <div class="modal-subtitle">${subtitle}</div>
           </div>
           <button class="modal-close" type="button" aria-label="Tutup">&times;</button>
@@ -980,7 +1005,7 @@
       : getLocalDateISO();
     const [sh, sm] = normalizeTime24(entry.startTime || '17:00').split(':');
     const [eh, em] = normalizeTime24(entry.endTime || '19:00').split(':');
-    const catVal = entry.category === 'holiday' ? 'weekend' : (entry.category || detectCategoryFromISO(isoDate));
+    const catVal = entry.category || detectCategoryFromISO(isoDate);
 
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
@@ -1007,7 +1032,7 @@
               <select class="form-control" id="editCategory">
                 <option value="weekday"${catVal === 'weekday' ? ' selected' : ''}>Hari Kerja</option>
                 <option value="weekend"${catVal === 'weekend' ? ' selected' : ''}>Akhir Pekan</option>
-                <option value="cuti"${catVal === 'cuti' ? ' selected' : ''}>Cuti</option>
+                <option value="holiday"${catVal === 'holiday' ? ' selected' : ''}>Libur nasional</option><option value="cuti"${catVal === 'cuti' ? ' selected' : ''}>Cuti</option>
               </select>
             </div>
           </div>
@@ -1048,15 +1073,19 @@
       </div>
     `;
 
-    const close = () => overlay.remove();
+    document.body.appendChild(overlay);
+    overlay.querySelector('form').addEventListener('input', () => formDirty = true);
+    const close = () => { if (canLeave()) { formDirty = false; overlay.remove(); } };
     const updatePreview = () => {
       const s = getTime24('editStart');
       const e = getTime24('editEnd');
-      const total = s && e ? calcDurationHours(s, e) : 0;
+      const total = s && e ? netHours(s,e,entry.pauseMinutes) : 0;
       const cat = overlay.querySelector('#editCategory').value;
       const currentSettings = getSettings();
-      const pay = computeEntryPay(total, cat, Number(currentSettings.baseSalary) || 0, Number(currentSettings.defaultRate) || 0);
-      overlay.querySelector('#editTotalHint').textContent = `${total.toFixed(2)} jam`;
+      const unchanged = compactDate(byId('editDate').value) === entry.date &&
+        cat === entry.category && s === entry.startTime && e === entry.endTime;
+      const pay = unchanged ? getEffectivePay(entry,currentSettings) : computeEntryPay(total, cat, salaryAt(byId('editDate').value,currentSettings,entry), Number(currentSettings.defaultRate) || 0);
+      overlay.querySelector('#editTotalHint').textContent = hoursText(total) + (entry.pauseMinutes ? ' setelah jeda '+entry.pauseMinutes+' menit' : '');
       overlay.querySelector('#editPayPreview').textContent = isPayHidden() ? 'Rp ••••••' : 'Rp ' + pay.toLocaleString('id-ID');
     };
 
@@ -1070,7 +1099,7 @@
     });
     updatePreview();
 
-    overlay.querySelector('#editOvertimeForm').onsubmit = (ev) => {
+    overlay.querySelector('#editOvertimeForm').onsubmit = async (ev) => {
       ev.preventDefault();
       const newDate = overlay.querySelector('#editDate').value;
       const newCat = overlay.querySelector('#editCategory').value;
@@ -1079,8 +1108,8 @@
       const newActivity = overlay.querySelector('#editActivity').value.trim();
 
       if (!newDate) { toast('Tanggal harus diisi', 'error'); return; }
-      const newTotal = calcDurationHours(newStart, newEnd);
-      if (newTotal === 0) { toast('Jam selesai harus berbeda dari jam mulai', 'error'); return; }
+      const newTotal = netHours(newStart,newEnd,entry.pauseMinutes);
+      if (newTotal <= 0) { toast('Durasi aktif harus lebih dari nol', 'error'); return; }
       if (newTotal > 24) { toast('Durasi tidak valid', 'error'); return; }
 
       const newDateKey = newDate.replace(/-/g, '');
@@ -1094,9 +1123,12 @@
       }
 
       const currentSettings = getSettings();
-      const baseSalary = Number(currentSettings.baseSalary) || 0;
+      const baseSalary = salaryAt(newDateKey,currentSettings,entry);
       const legacyRate = Number(currentSettings.defaultRate) || 0;
-      const newPay = computeEntryPay(newTotal, newCat, baseSalary, legacyRate);
+      const unchanged = newDateKey === entry.date && newCat === entry.category &&
+        newStart === entry.startTime && newEnd === entry.endTime;
+      const newPay = unchanged ? getEffectivePay(entry,currentSettings)
+        : computeEntryPay(newTotal, newCat, baseSalary, legacyRate);
 
       const updated = {
         ...entry,
@@ -1110,7 +1142,8 @@
         pay: newPay
       };
       const all = getOvertime().map(o => String(o.id) === String(id) ? updated : o);
-      saveOvertime(all);
+      await saveOvertime(all);
+      formDirty = false;
       toast('Lembur berhasil diperbarui', 'success');
       close();
       if (typeof onSaved === 'function') onSaved(newDateKey);
@@ -1119,7 +1152,6 @@
     overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
     overlay.querySelector('.modal-close').onclick = close;
     overlay.querySelector('[data-cancel]').onclick = close;
-    document.body.appendChild(overlay);
     overlay.querySelector('#editDate').focus();
   }
 
@@ -1136,7 +1168,7 @@
       const we = overtime.filter(o => o.date >= weekStart && o.date <= weekEnd);
       const th = we.reduce((s, e) => s + (Number(e.totalHours) || 0), 0);
       const tp = we.reduce((s, e) => s + getEffectivePay(e, settings), 0);
-      cs.innerHTML = `<span class="cal-stat">Minggu ini: <strong>${we.length}</strong> lembur</span><span class="cal-stat">Total: <strong>${th.toFixed(1)}</strong> jam</span>` + (tp ? `<span class="cal-stat">Uang: <strong>Rp ${tp.toLocaleString('id-ID')}</strong></span>` : '');
+      cs.innerHTML = `<span class="cal-stat">Minggu ini: <strong>${we.length}</strong> lembur</span><span class="cal-stat">Total: <strong>${th.toFixed(1)}</strong> jam</span>` + (!isPayHidden() && tp ? `<span class="cal-stat">Uang: <strong>Rp ${tp.toLocaleString('id-ID')}</strong></span>` : '');
       return;
     }
     const monthKey = currentDate.getFullYear() + String(currentDate.getMonth() + 1).padStart(2, '0');
@@ -1144,13 +1176,14 @@
     const th = me.reduce((s, e) => s + (Number(e.totalHours) || 0), 0);
     const tp = me.reduce((s, e) => s + getEffectivePay(e, settings), 0);
     const days = new Set(me.map(o => o.date)).size;
-    cs.innerHTML = `<span class="cal-stat">Bulan ini: <strong>${me.length}</strong> lembur</span><span class="cal-stat">Total: <strong>${th.toFixed(1)}</strong> jam</span><span class="cal-stat">Hari: <strong>${days}</strong></span>` + (tp ? `<span class="cal-stat">Uang: <strong>Rp ${tp.toLocaleString('id-ID')}</strong></span>` : '');
+    cs.innerHTML = `<span class="cal-stat">Bulan ini: <strong>${me.length}</strong> lembur</span><span class="cal-stat">Total: <strong>${th.toFixed(1)}</strong> jam</span><span class="cal-stat">Hari: <strong>${days}</strong></span>` + (!isPayHidden() && tp ? `<span class="cal-stat">Uang: <strong>Rp ${tp.toLocaleString('id-ID')}</strong></span>` : '');
   }
 
   // --- Riwayat ---
   let riwayatPage = 1;
   function renderRiwayat() {
     const overtime = getOvertime();
+    byId('historyPay').textContent = isPayHidden() ? 'Tampilkan nominal' : 'Sembunyikan nominal';
     const mf = document.getElementById('filterMonth');
     const prevMonthVal = mf ? mf.value : '';
     if (mf) {
@@ -1176,7 +1209,11 @@
     if (search) {
       filtered = filtered.filter(o => (o.activity || '').toLowerCase().includes(search));
     }
-    filtered.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const order = byId('sortOrder').value;
+    const rates = getSettings();
+    filtered.sort((a,b) => order === 'long' ? b.totalHours - a.totalHours :
+      order === 'pay' ? getEffectivePay(b,rates) - getEffectivePay(a,rates) :
+      (order === 'old' ? 1 : -1) * (a.date+a.startTime).localeCompare(b.date+b.startTime));
 
     const perPage = 15;
     const totalPages = Math.ceil(filtered.length / perPage) || 1;
@@ -1197,19 +1234,19 @@
       return `
       <tr>
         <td class="num">${formatDateDisplay(o.date)}</td>
-        <td class="num">${tStart}–${tEnd}</td>
+        <td class="num">${tStart}–${tEnd}${o.pauseMinutes ? ' · jeda '+Number(o.pauseMinutes)+'m' : ''}</td>
         <td class="num">${(Number(o.totalHours) || 0).toFixed(2)}j</td>
         <td><span class="badge ${safeBadge}">${safeCatLabel}</span></td>
         <td>${esc(o.activity) || '-'}</td>
-        <td class="num">${payVal ? 'Rp ' + payVal.toLocaleString('id-ID') : '-'}</td>
+        <td class="num">${payVal ? money(payVal) : '-'}</td>
         <td>
           <div style="display:flex;gap:4px;justify-content:flex-end;">
-            <button class="btn btn-outline btn-sm" data-edit-id="${esc(o.id)}">Edit</button>
+            <button class="btn btn-sm" data-copy="${esc(o.id)}">Duplikat</button><button class="btn btn-outline btn-sm" data-edit-id="${esc(o.id)}">Edit</button>
             <button class="btn btn-danger-ghost btn-sm" data-delete-id="${esc(o.id)}">Hapus</button>
           </div>
         </td>
       </tr>`;
-    }).join('') : '<tr><td colspan="7" class="empty-state"><p>Belum ada data lembur yang cocok.</p></td></tr>';
+    }).join('') : '<tr><td colspan="7" class="empty-state"><p>Belum ada catatan yang cocok. Coba ubah filter atau tambahkan lembur.</p></td></tr>';
 
     let pagHtml = '';
     if (totalPages > 1) {
@@ -1227,15 +1264,8 @@
     const data = getOvertime();
     const deleted = data.find(o => String(o.id) === String(id));
     const newData = data.filter(o => String(o.id) !== String(id));
-    saveOvertime(newData);
-    toast('Data dihapus', 'success', deleted ? {
-      label: 'Undo',
-      fn: () => {
-        saveOvertime(getOvertime().concat([deleted]));
-        toast('Dikembalikan', 'info');
-        renderRiwayat();
-      }
-    } : null);
+    await saveOvertime(newData);
+    offerUndo([deleted]);
     renderRiwayat();
   }
 
@@ -1253,6 +1283,7 @@
       eyeBtn.setAttribute('aria-label', hidden ? 'Tampilkan gaji pokok' : 'Sembunyikan gaji pokok');
       eyeBtn.setAttribute('title', hidden ? 'Tampilkan' : 'Sembunyikan');
     }
+    renderSalaries();
     updateFormulaPreview();
   }
 
@@ -1276,7 +1307,7 @@
     const bs = document.getElementById('baseSalary');
     if (un) un.value = s.userName || '';
     if (bs) {
-      bs.value = s.baseSalary > 0 ? formatThousandsID(s.baseSalary) : '';
+      bs.value = formatThousandsID(salaryAt(getLocalDateISO(), s)) || '';
       bs.addEventListener('input', () => {
         if (!isPayHidden()) {
           bs.value = formatThousandsID(bs.value);
@@ -1289,11 +1320,13 @@
     syncSalaryVisibility();
   }
 
-  function handleSaveSettings() {
+  async function handleSaveSettings() {
     const s = getSettings();
     s.userName = (document.getElementById('userName')?.value || '').trim();
-    s.baseSalary = parseCurrencyID(document.getElementById('baseSalary')?.value);
-    persistSettings(s);
+    if (!collectSettings(s)) return;
+    await persistSettings(s);
+    formDirty = false;
+    byId('baseSalary').dataset.edited = '';
     syncSalaryVisibility();
     toast('Pengaturan disimpan', 'success');
   }
@@ -1301,12 +1334,13 @@
   async function clearAllData() {
     const confirmed = await customConfirm('Hapus SEMUA data lembur, pengaturan (nama & gaji pokok), draft, dan preferensi dari browser ini? Tindakan ini tidak bisa dibatalkan.');
     if (!confirmed) return;
-    [STORAGE_KEYS.overtime, STORAGE_KEYS.settings, 'ea_draft', 'ea_last_backup', 'lemboor_theme', 'lemboor_hide_pay'].forEach(k => {
+    await commitData({overtime:[], settings:{}, dirty:false});
+    formDirty = false;
+    ['lemboor_timer', 'draft_changed', STORAGE_KEYS.overtime, STORAGE_KEYS.settings, 'ea_draft', 'ea_last_backup', 'lemboor_theme', 'lemboor_hide_pay'].forEach(k => {
       try { localStorage.removeItem(k); } catch (e) {}
     });
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    if (prefersDark) document.documentElement.setAttribute('data-theme', 'dark');
-    else document.documentElement.removeAttribute('data-theme');
+    document.documentElement.removeAttribute('data-theme');
+    refreshReminder();
     syncThemeUI();
     toast('Semua data & pengaturan berhasil dihapus', 'success');
     navigateTo('ringkasan');
@@ -1344,126 +1378,22 @@
     }
   }
 
-  function exportJson() {
-    let draft = null;
-    try {
-      const rawDraft = localStorage.getItem('ea_draft');
-      draft = rawDraft ? JSON.parse(rawDraft) : null;
-    } catch (e) { draft = null; }
-
-    const nowTs = Date.now().toString();
-    const backup = {
-      version: 2,
-      exportedAt: new Date().toISOString(),
-      overtime: getOvertime(),
-      settings: getSettings(),
-      draft,
-      preferences: {
-        theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
-        hidePay: isPayHidden(),
-        lastBackup: nowTs
-      }
-    };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'lemboor-backup-' + getLocalDateKey() + '.json';
-    a.click();
-    URL.revokeObjectURL(url);
-    localStorage.setItem('ea_last_backup', nowTs);
-    toast('Backup JSON lengkap berhasil diunduh', 'success');
-    if (currentView === 'import') views.import(document.getElementById('view-import'));
-  }
-
-  async function importJson(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    const confirmed = await customConfirm('Pulihkan dari file JSON ini? Semua data, pengaturan, dan preferensi saat ini akan ditimpa.');
-    if (!confirmed) { event.target.value = ''; return; }
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      try {
-        const backup = JSON.parse(e.target.result);
-        const normalized = validateBackup(backup);
-        saveOvertime(normalized);
-        if (backup.settings && typeof backup.settings === 'object') {
-          persistSettings({ ...DEFAULT_SETTINGS, ...backup.settings });
-        }
-        if (backup.draft && typeof backup.draft === 'object') {
-          localStorage.setItem('ea_draft', JSON.stringify(backup.draft));
-        } else if ('draft' in backup) {
-          localStorage.removeItem('ea_draft');
-        }
-        if (backup.preferences && typeof backup.preferences === 'object') {
-          if (backup.preferences.theme === 'dark' || backup.preferences.theme === 'light') {
-            localStorage.setItem('lemboor_theme', backup.preferences.theme);
-            if (backup.preferences.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-            else document.documentElement.removeAttribute('data-theme');
-            syncThemeUI();
-          }
-          if (typeof backup.preferences.hidePay === 'boolean') {
-            localStorage.setItem('lemboor_hide_pay', backup.preferences.hidePay ? '1' : '0');
-          }
-          if (backup.preferences.lastBackup) {
-            localStorage.setItem('ea_last_backup', String(backup.preferences.lastBackup));
-          }
-        }
-        toast('Data & pengaturan berhasil dipulihkan', 'success');
-        navigateTo('ringkasan');
-      } catch (err) {
-        toast('File JSON tidak valid', 'error');
-      } finally {
-        event.target.value = '';
-      }
-    };
-    reader.readAsText(file);
-  }
-
   // --- Keyboard shortcuts ---
   document.addEventListener('keydown', function(e) {
+    if (document.querySelector('dialog[open]')) return;
     if (e.key === 'Escape') {
+      if (byId('cc-cancel')) return byId('cc-cancel').click();
+      if (!byId('timerPanel').hidden) return byId('timerMinimize').click();
+      if (byId('editOvertimeForm')) return byId('editOvertimeForm').closest('.modal-overlay').querySelector('.modal-close').click();
       document.querySelectorAll('.modal-overlay').forEach(m => m.remove());
-      if (window.innerWidth <= 768) closeSidebar();
       return;
     }
+    if (document.querySelector('.modal-overlay')) return;
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
     if (e.key === 'n' || e.key === 'N') { navigateTo('catat'); }
     else if (e.key === 'ArrowLeft' && currentView === 'kalender') { prevPeriod(); }
     else if (e.key === 'ArrowRight' && currentView === 'kalender') { nextPeriod(); }
   });
 
-  // --- Backup reminder ---
-  (function() {
-    const lastBackup = localStorage.getItem('ea_last_backup');
-    const now = Date.now();
-    if (!lastBackup || (now - parseInt(lastBackup, 10)) > 7 * 24 * 60 * 60 * 1000) {
-      setTimeout(() => {
-        toast('Belum backup 7 hari terakhir. Export JSON Anda.', 'warning');
-      }, 3500);
-    }
-  })();
-
-  // --- Mobile nav menu toggle ---
-  function toggleSidebar() {
-    const nav = document.getElementById('topbarNav');
-    if (nav && nav.classList.contains('open')) closeSidebar();
-    else {
-      nav?.classList.add('open');
-      document.getElementById('sidebarBackdrop')?.classList.add('open');
-      const hb = document.getElementById('hamburger');
-      hb?.classList.add('open');
-      hb?.setAttribute('aria-expanded', 'true');
-    }
-  }
-  function closeSidebar() {
-    document.getElementById('topbarNav')?.classList.remove('open');
-    document.getElementById('sidebarBackdrop')?.classList.remove('open');
-    const hb = document.getElementById('hamburger');
-    if (hb) {
-      hb.classList.remove('open');
-      hb.setAttribute('aria-expanded', 'false');
-    }
-  }
-
-  restoreView();
+  // --- Initial load ---
+  startApp();

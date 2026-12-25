@@ -1,50 +1,39 @@
 # Lemboor
 
-Aplikasi web untuk tracking lembur pribadi. Catat lembur, lihat rekap, kalender, dan backup/restore data.
+[Tracking lembur pribadi](https://budife.github.io/lemboor/) dengan penyimpanan lokal dan dukungan offline setelah kunjungan pertama. Tidak ada akun atau sinkronisasi server.
 
-Live: https://budife.github.io/lemboor/
+## Mulai
 
-## Fitur
+1. Di **Settings**, masukkan gaji dan pilih bulan mulai berlaku. Atur target bulanan dalam jam atau rupiah. Target 0 menonaktifkan indikator. Saat dibuka, aplikasi menyembunyikan nominal kecuali opsi ini dimatikan.
+2. Gunakan **Catat** untuk memilih waktu, memakai preset atau memulai timer. Jeda mengurangi jam aktif. Timer memakai waktu perangkat dan tetap berjalan saat browser ditutup. Selesaikan sebelum 24 jam. Periksa draf yang dibulatkan ke menit lalu simpan.
+3. Di **Riwayat**, cari, urutkan, filter atau duplikat catatan. Periksa tanggal salinan. Hapus satu catatan di sini atau pilih bulan/tahun di **Settings**. Tersedia 10 detik untuk mengurungkan selama belum ada perubahan lain. Hapus semua data bersifat permanen.
+4. Di **Ringkasan**, pilih bulan untuk membandingkan jam dengan bulan sebelumnya. Buka **Rekap** untuk melihat 12 bulan dan berpindah tahun.
+5. **Kalender** menandai libur nasional sesuai daftar [Setneg 2026](https://www.setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2026) dan [Setneg 2027](https://setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2027). Data offline di `js/data.js` tidak mencakup cuti bersama. Di luar tahun tersebut hanya akhir pekan yang terdeteksi otomatis. Pilih kategori secara manual untuk penyesuaian.
 
-- **Ringkasan** — total jam bulan ini, jumlah lembur, rata-rata, total uang, chart per bulan & kategori
-- **Catat Lembur** — form input dengan auto-hitung total jam & estimasi uang lembur, validasi duplikat & overlap
-- **Kalender** — tampilan bulan & minggu, navigasi, hari ini ditandai
-- **Riwayat** — tabel filterable, hapus dengan undo, pagination
-- **Import/Export** — backup/restore JSON, export laporan bulanan XLSX
-- **Settings** — nama manager, gaji pokok, jam kerja, rumus uang lembur
+## Estimasi
 
-## Tech Stack
+- Tarif sejam dihitung dari gaji pokok dibagi 173. Hari kerja dan cuti memakai 1,5× pada jam pertama dan 2× setelahnya. Akhir pekan dan libur memakai 2× untuk tujuh jam pertama, 3× untuk jam kedelapan, lalu 4×.
+- Aplikasi memakai tanggal mulai untuk sesi lintas tengah malam. Catatan menyimpan gaji saat dibuat. Mengedit dalam bulan yang sama mempertahankan gaji itu. Pemindahan ke bulan lain atau duplikasi memakai riwayat gaji bulan tujuan. Perubahan gaji tidak menghitung ulang catatan lama.
+- Untuk data lama, gaji awal berlaku sebelum perubahan pertama. Tanpa gaji yang berlaku, estimasi bisa bernilai nol.
 
-- Vanilla HTML/CSS/JS
-- Generator XLSX lokal di `js/app.js`
-- Data disimpan di **localStorage** browser (per-device)
-- Static site — deploy ke GitHub Pages
-- PWA (manifest + service worker)
+## Data dan backup
 
-## Cara Pakai
+Catatan dan pengaturan disimpan di IndexedDB. Saat pertama dibuka, aplikasi memindahkan catatan dan pengaturan lama dari localStorage setelah transaksi berhasil. Draf, timer dan preferensi tampilan tetap memakai localStorage. Data terikat pada browser, profil dan alamat situs. Buat cadangan sebelum membersihkan data browser atau pindah perangkat.
 
-1. Buka https://budife.github.io/lemboor/
-2. Set gaji pokok di **Settings**
-3. Input lembur di **Catat Lembur**
-4. Lihat rekap di **Ringkasan**, **Kalender**, **Riwayat**
-5. Backup data via **Export** → Download Backup (.json). Excel hanya berisi laporan bulanan.
-
-## Rumus Uang Lembur (Indonesia)
-
-- Gaji per jam = Gaji Pokok ÷ 173
-- **Weekday:** Jam 1 = 1.5×, Jam 2+ = 2×
-- **Weekend/Holiday:** Jam 1-7 = 2×, Jam 8 = 3×, Jam 9+ = 4×
+- **Export → Download Backup** menyimpan JSON termasuk gaji, draf dan timer. Opsi enkripsi memakai Web Crypto (AES-GCM 256, PBKDF2-SHA-256, 600.000 iterasi). Gunakan HTTPS atau localhost dan simpan kata sandi sendiri. Aplikasi tidak bisa memulihkannya. Enkripsi ini hanya untuk file cadangan. Menyembunyikan nominal hanya mengubah tampilan.
+- Periksa unduhan. Pengingat muncul ketika catatan, pengaturan, draf atau timer berubah dan unduhan terakhir sudah tujuh hari atau belum pernah dilakukan.
+- **Pulihkan dari File** menampilkan pratinjau. **Gabung** hanya menambah catatan baru tanpa ID sama atau waktu tumpang tindih. **Ganti semua** menimpa catatan dan memulihkan pengaturan, draf, timer dan preferensi yang disertakan.
+- Laporan Excel bulanan dibuat lokal tanpa nominal gaji atau uang lembur. Gunakan JSON untuk memulihkan data.
 
 ## Pengembangan
 
-Gunakan Node.js 24 dan jalankan `npm ci`. Edit logika di `js/app.js`, tampilan di `js/views.js`, dan gaya di `css/style.css`. Jalankan `npm run build` untuk menghasilkan `js/app.min.js` dan `css/style.min.css`. Sertakan kedua berkas hasil build dalam commit. Naikkan versi cache di `sw.js` saat mengubah aset yang disimpan offline.
+Gunakan Node.js 24, jalankan `npm ci` dan `npm run build`. Sajikan direktori root lewat server HTTP lokal. GitHub Pages memakai root cabang main.
 
-Jalankan `npm test` untuk menguji build dengan Microsoft Edge lokal dalam profil sementara. Gunakan variabel lingkungan `BROWSER_CHANNEL=chrome` jika memakai Chrome.
+- `js/app.js` berisi kalkulasi, validasi dan generator XLSX. `js/data.js` menangani penyimpanan dan libur nasional.
+- `js/views.js` menangani navigasi dan tampilan, dibantu `js/features.js`, `js/backup.js` dan `js/timer.js`. Edit gaya di `css/style.css`.
+- Build menghasilkan JS dan CSS minified, menyalin font Inter lokal beserta lisensinya dan memperbarui versi cache `sw.js` berdasarkan isi aset. Sertakan hasil build saat merilis. Pengguna bisa memperbarui dari pemberitahuan aplikasi.
+- Jalankan `npm test` setelah build. Tes memakai Edge dalam profil sementara. Atur `BROWSER_CHANNEL=chrome` untuk Chrome.
 
-## Deploy
+## Lisensi
 
-Static site — push ke GitHub, aktifkan Pages (main branch / root).
-
-## License
-
-MIT
+MIT. Inter menggunakan SIL Open Font License 1.1, lihat `fonts/Inter-LICENSE.txt`.
