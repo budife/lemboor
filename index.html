@@ -26,76 +26,69 @@
   </script>
 </head>
 <body>
-  <header class="mobile-header">
-    <div class="mobile-header-left">
-      <button class="hamburger" id="hamburger" onclick="toggleSidebar()" aria-label="Buka menu" aria-expanded="false">
-        <span></span><span></span><span></span>
-      </button>
-      <span class="brand-mark" aria-hidden="true">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2.5"/></svg>
-      </span>
-      <span>Lemboor</span>
-    </div>
-    <button class="btn btn-outline btn-icon" onclick="toggleTheme()" aria-label="Ganti tema" title="Ganti tema">
-      <span class="theme-icon-slot" aria-hidden="true"></span>
-    </button>
-  </header>
-
   <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
 
   <div class="app">
-    <aside class="sidebar" id="sidebar" role="navigation" aria-label="Menu utama">
-      <div class="sidebar-brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2.5"/></svg>
-        </span>
-        <span>Lemboor</span>
+    <header class="topbar" role="banner">
+      <div class="topbar-inner">
+        <a href="#ringkasan" class="topbar-brand" onclick="closeSidebar()">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2.5"/></svg>
+          </span>
+          <span>Lemboor</span>
+        </a>
+
+        <nav aria-label="Menu utama">
+          <ul class="topbar-nav" id="topbarNav">
+            <li>
+              <a href="#ringkasan" data-view="ringkasan">
+                <span class="nav-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>
+                <span>Ringkasan</span>
+              </a>
+            </li>
+            <li>
+              <a href="#catat" data-view="catat">
+                <span class="nav-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+                <span>Catat</span>
+              </a>
+            </li>
+            <li>
+              <a href="#kalender" data-view="kalender">
+                <span class="nav-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+                <span>Kalender</span>
+              </a>
+            </li>
+            <li>
+              <a href="#riwayat" data-view="riwayat">
+                <span class="nav-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></span>
+                <span>Riwayat</span>
+              </a>
+            </li>
+            <li>
+              <a href="#import" data-view="import">
+                <span class="nav-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+                <span>Export</span>
+              </a>
+            </li>
+            <li>
+              <a href="#settings" data-view="settings">
+                <span class="nav-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span>
+                <span>Settings</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+
+        <div class="topbar-actions">
+          <button class="btn btn-outline btn-icon" onclick="toggleTheme()" type="button" aria-label="Ganti tema" title="Ganti tema">
+            <span class="theme-icon-slot" aria-hidden="true"></span>
+          </button>
+          <button class="hamburger" id="hamburger" onclick="toggleSidebar()" type="button" aria-label="Buka menu" aria-expanded="false">
+            <span></span><span></span><span></span>
+          </button>
+        </div>
       </div>
-      <ul class="sidebar-nav">
-        <li>
-          <a href="#ringkasan" data-view="ringkasan">
-            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>
-            <span>Ringkasan</span>
-          </a>
-        </li>
-        <li>
-          <a href="#catat" data-view="catat">
-            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
-            <span>Catat Lembur</span>
-          </a>
-        </li>
-        <li>
-          <a href="#kalender" data-view="kalender">
-            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
-            <span>Kalender</span>
-          </a>
-        </li>
-        <li>
-          <a href="#riwayat" data-view="riwayat">
-            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></span>
-            <span>Riwayat</span>
-          </a>
-        </li>
-        <li>
-          <a href="#import" data-view="import">
-            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
-            <span>Import / Export</span>
-          </a>
-        </li>
-        <li>
-          <a href="#settings" data-view="settings">
-            <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span>
-            <span>Settings</span>
-          </a>
-        </li>
-      </ul>
-      <div class="sidebar-footer">
-        <button class="theme-toggle" onclick="toggleTheme()" type="button">
-          <span class="theme-icon-slot" aria-hidden="true"></span>
-          <span id="themeLabel">Mode Gelap</span>
-        </button>
-      </div>
-    </aside>
+    </header>
 
     <main class="main" id="mainContent">
       <!-- Views injected here -->
@@ -141,6 +134,18 @@
     try { localStorage.setItem('lemboor_hide_pay', next ? '1' : '0'); } catch (e) {}
     if (currentView === 'ringkasan') renderDashboard();
     if (currentView === 'catat') updateTotalHours();
+    if (currentView === 'settings') syncSalaryVisibility();
+  }
+
+  function formatThousandsID(val) {
+    const digits = String(val ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    if (!digits) return '';
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function parseCurrencyID(val) {
+    const digits = String(val ?? '').replace(/\D/g, '');
+    return digits ? parseInt(digits, 10) : 0;
   }
 
   // --- 24-hour time picker helpers ---
@@ -198,7 +203,7 @@
       document.getElementById('mainContent').appendChild(viewEl);
     }
     viewEl.classList.add('active');
-    document.querySelectorAll('.sidebar-nav a').forEach(a => {
+    document.querySelectorAll('.topbar-nav a').forEach(a => {
       const isActive = a.dataset.view === viewName;
       a.classList.toggle('active', isActive);
       a.setAttribute('aria-current', isActive ? 'page' : 'false');
@@ -214,6 +219,9 @@
     document.title = 'Lemboor — ' + (titles[viewName] || viewName);
     if (views[viewName]) views[viewName](viewEl);
     currentView = viewName;
+    if (location.hash.replace('#', '') !== viewName) {
+      try { history.replaceState(null, '', '#' + viewName); } catch (e) {}
+    }
     window.scrollTo(0, 0);
   }
 
@@ -222,19 +230,57 @@
     navigateTo(hash);
   });
 
+  document.querySelectorAll('.topbar-nav a').forEach(a => {
+    a.addEventListener('click', (e) => {
+      const targetView = a.dataset.view;
+      if (targetView) {
+        e.preventDefault();
+        navigateTo(targetView);
+      }
+      if (window.innerWidth <= 768) closeSidebar();
+    });
+  });
+  document.querySelector('.topbar-brand')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    navigateTo('ringkasan');
+    closeSidebar();
+  });
+
   // --- View: Ringkasan ---
+  let dashboardMonth = getLocalDateKey().slice(0, 6);
+
+  function shiftDashboardMonth(delta) {
+    const y = parseInt(dashboardMonth.slice(0, 4), 10);
+    const m = parseInt(dashboardMonth.slice(4, 6), 10) - 1;
+    const d = new Date(y, m + delta, 1);
+    dashboardMonth = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0');
+    renderDashboard();
+  }
+
+  function formatMonthLabel(ym) {
+    const y = parseInt(ym.slice(0, 4), 10);
+    const m = parseInt(ym.slice(4, 6), 10) - 1;
+    return new Date(y, m, 1).toLocaleString('id-ID', { month: 'long', year: 'numeric' });
+  }
+
   registerView('ringkasan', function(container) {
-    const nowLabel = new Date().toLocaleString('id-ID', { month: 'long', year: 'numeric' });
     container.innerHTML = `
       <div class="page-header">
         <div>
           <h1>Ringkasan</h1>
-          <p class="page-subtitle">Rekap lembur bulan ${esc(nowLabel)}</p>
+          <p class="page-subtitle" id="dashSubtitle">Rekap lembur per bulan</p>
         </div>
-        <button class="btn btn-primary" onclick="navigateTo('catat')">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          Catat Lembur
-        </button>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="cal-nav">
+            <button class="btn btn-outline btn-sm" type="button" onclick="shiftDashboardMonth(-1)" aria-label="Bulan sebelumnya">&laquo;</button>
+            <select class="form-control" id="dashMonthSelect" aria-label="Pilih bulan ringkasan" style="width:auto;min-height:34px;padding:4px 10px;font-size:13.5px;font-weight:600;"></select>
+            <button class="btn btn-outline btn-sm" type="button" onclick="shiftDashboardMonth(1)" aria-label="Bulan berikutnya">&raquo;</button>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="navigateTo('catat')" style="min-height:34px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Catat Lembur
+          </button>
+        </div>
       </div>
       <div class="card-grid" id="stats"></div>
       <div class="dashboard-grid">
@@ -243,16 +289,24 @@
           <div id="chart-monthly"></div>
         </div>
         <div class="card">
-          <h3 class="card-title">Distribusi Kategori</h3>
+          <h3 class="card-title" id="chartCategoryTitle">Distribusi Kategori</h3>
           <div id="chart-category"></div>
         </div>
       </div>
     `;
+    const sel = document.getElementById('dashMonthSelect');
+    if (sel) {
+      sel.addEventListener('change', () => {
+        dashboardMonth = sel.value;
+        renderDashboard();
+      });
+    }
     renderDashboard();
   });
 
   // --- View: Catat Lembur ---
   registerView('catat', function(container) {
+    container.classList.add('view-narrow');
     container.innerHTML = `
       <div class="page-header">
         <div>
@@ -408,7 +462,7 @@
         <div class="card">
           <h3 class="card-title">Backup / Restore JSON</h3>
           <p style="color:var(--text-muted);font-size:13.5px;margin-bottom:16px;">Simpan <strong>semua data & pengaturan</strong> (termasuk gaji pokok dan uang lembur) ke file JSON untuk backup atau pindah perangkat.</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div class="io-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-primary" onclick="exportJson()">Export JSON</button>
             <button class="btn btn-outline" onclick="document.getElementById('importJsonFile').click()">Import JSON</button>
             <input type="file" id="importJsonFile" accept=".json" style="display:none;" onchange="importJson(event)">
@@ -421,7 +475,9 @@
             <label for="exportMonth">Pilih Bulan</label>
             <select class="form-control" id="exportMonth"></select>
           </div>
-          <button class="btn btn-primary" onclick="exportBackup()">Export Excel</button>
+          <div class="io-actions">
+            <button class="btn btn-primary" onclick="exportBackup()">Export Excel</button>
+          </div>
         </div>
       </div>
     `;
@@ -430,6 +486,7 @@
 
   // --- View: Settings ---
   registerView('settings', function(container) {
+    container.classList.add('view-narrow');
     container.innerHTML = `
       <div class="page-header">
         <div>
@@ -445,7 +502,10 @@
           </div>
           <div class="form-group">
             <label for="baseSalary">Gaji Pokok (Rp/bulan)</label>
-            <input type="number" class="form-control" id="baseSalary" min="0" placeholder="Contoh: 6000000" oninput="updateFormulaPreview()">
+            <div class="salary-input-wrap">
+              <input type="text" inputmode="numeric" class="form-control" id="baseSalary" placeholder="Contoh: 6.000.000" autocomplete="off">
+              <button type="button" class="eye-toggle" id="salaryEyeToggle" onclick="toggleHidePay()" aria-label="Sembunyikan gaji pokok" title="Sembunyikan / tampilkan"></button>
+            </div>
             <span class="form-hint">Hari Kerja & Cuti: Jam 1 = 1,5× · Jam 2+ = 2× | Akhir Pekan: Jam 1–7 = 2× · Jam 8 = 3× · Jam 9+ = 4×</span>
           </div>
         </div>
@@ -491,9 +551,27 @@
   function renderDashboard() {
     const overtime = getOvertime();
     const settings = getSettings();
-    const now = new Date();
-    const currentMonth = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0');
-    const thisMonth = overtime.filter(o => o.date && o.date.slice(0, 6) === currentMonth);
+    const currentYM = getLocalDateKey().slice(0, 6);
+    if (!/^\d{6}$/.test(dashboardMonth)) dashboardMonth = currentYM;
+
+    const monthLabel = formatMonthLabel(dashboardMonth);
+    const subEl = document.getElementById('dashSubtitle');
+    if (subEl) subEl.textContent = `Rekap lembur periode ${monthLabel}`;
+    const catTitle = document.getElementById('chartCategoryTitle');
+    if (catTitle) catTitle.textContent = `Distribusi Kategori · ${monthLabel}`;
+
+    const sel = document.getElementById('dashMonthSelect');
+    if (sel) {
+      const mSet = new Set([currentYM, dashboardMonth]);
+      overtime.forEach(o => {
+        if (o.date && /^\d{6}/.test(String(o.date))) mSet.add(String(o.date).slice(0, 6));
+      });
+      const sortedMonths = Array.from(mSet).sort().reverse();
+      sel.innerHTML = sortedMonths.map(ym => `<option value="${ym}">${esc(formatMonthLabel(ym))}</option>`).join('');
+      sel.value = dashboardMonth;
+    }
+
+    const thisMonth = overtime.filter(o => o.date && String(o.date).slice(0, 6) === dashboardMonth);
     const totalHours = thisMonth.reduce((s, o) => s + (Number(o.totalHours) || 0), 0);
     const totalPay = thisMonth.reduce((s, o) => s + getEffectivePay(o, settings), 0);
     const avgHours = thisMonth.length > 0 ? (totalHours / thisMonth.length).toFixed(1) : '0';
@@ -504,7 +582,7 @@
       <div class="card stat-card">
         <div class="stat-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
         <div class="value">${totalHours.toFixed(1)}<span style="font-size:15px;font-weight:500;color:var(--text-muted);margin-left:3px;">jam</span></div>
-        <div class="label">Total Jam Bulan Ini</div>
+        <div class="label">Total Jam</div>
       </div>
       <div class="card stat-card">
         <div class="stat-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
@@ -526,22 +604,24 @@
       </div>
     `;
 
+    const selY = parseInt(dashboardMonth.slice(0, 4), 10);
+    const selM = parseInt(dashboardMonth.slice(4, 6), 10) - 1;
     const months = [];
     for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const d = new Date(selY, selM - i, 1);
       const key = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0');
       const label = d.toLocaleString('id-ID', { month: 'short', year: '2-digit' });
       const hours = overtime
-        .filter(o => o.date && o.date.slice(0, 6) === key)
+        .filter(o => o.date && String(o.date).slice(0, 6) === key)
         .reduce((s, o) => s + (Number(o.totalHours) || 0), 0);
-      months.push({ label, hours });
+      months.push({ key, label, hours });
     }
     const maxH = Math.max(...months.map(m => m.hours), 1);
     const hasData = months.some(m => m.hours > 0);
     document.getElementById('chart-monthly').innerHTML = hasData ? months.map(m => `
       <div class="chart-bar">
-        <div class="label">${esc(m.label)}</div>
-        <div class="bar-bg"><div class="bar-fill" style="width:${(m.hours / maxH * 100)}%"></div></div>
+        <div class="label" style="${m.key === dashboardMonth ? 'color:var(--text);font-weight:700;' : ''}">${esc(m.label)}</div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${(m.hours / maxH * 100)}%;opacity:${m.key === dashboardMonth ? '1' : '0.45'}"></div></div>
         <div class="value">${m.hours.toFixed(1)}j</div>
       </div>
     `).join('') : '<div class="empty-state"><p>Belum ada data lembur 6 bulan terakhir.</p><button class="btn btn-primary btn-sm" onclick="navigateTo(\'catat\')">+ Catat Lembur</button></div>';
@@ -559,7 +639,7 @@
         <div class="bar-bg"><div class="bar-fill" style="width:${(v / catTotal * 100)}%;background:var(--cat-${k})"></div></div>
         <div class="value">${v.toFixed(1)}j</div>
       </div>
-    `).join('') : '<div class="empty-state"><p>Belum ada data kategori bulan ini.</p></div>';
+    `).join('') : `<div class="empty-state"><p>Belum ada data kategori pada ${esc(monthLabel)}.</p></div>`;
   }
 
   function syncCategoryFromDate(forceAuto = false) {
@@ -1238,17 +1318,34 @@
   }
 
   // --- Settings ---
+  function syncSalaryVisibility() {
+    const bs = document.getElementById('baseSalary');
+    const eyeBtn = document.getElementById('salaryEyeToggle');
+    const hidden = isPayHidden();
+    if (bs) {
+      bs.type = hidden ? 'password' : 'text';
+      if (!hidden) bs.value = formatThousandsID(bs.value);
+    }
+    if (eyeBtn) {
+      eyeBtn.innerHTML = hidden ? EYE_SVG : EYE_OFF_SVG;
+      eyeBtn.setAttribute('aria-label', hidden ? 'Tampilkan gaji pokok' : 'Sembunyikan gaji pokok');
+      eyeBtn.setAttribute('title', hidden ? 'Tampilkan' : 'Sembunyikan');
+    }
+    updateFormulaPreview();
+  }
+
   function updateFormulaPreview() {
-    const salary = parseFloat(document.getElementById('baseSalary')?.value) || 0;
+    const salary = parseCurrencyID(document.getElementById('baseSalary')?.value);
+    const hidden = isPayHidden();
     const hourly = salary > 0 ? Math.round(salary / 173) : 0;
     const wd2 = calcOvertimePay(2, 'weekday', salary);
     const we4 = calcOvertimePay(4, 'weekend', salary);
     const elH = document.getElementById('fpHourly');
     const elWd = document.getElementById('fpWeekday');
     const elWe = document.getElementById('fpWeekend');
-    if (elH) elH.textContent = 'Rp ' + hourly.toLocaleString('id-ID');
-    if (elWd) elWd.textContent = 'Rp ' + wd2.toLocaleString('id-ID');
-    if (elWe) elWe.textContent = 'Rp ' + we4.toLocaleString('id-ID');
+    if (elH) elH.textContent = hidden ? 'Rp ••••••' : 'Rp ' + hourly.toLocaleString('id-ID');
+    if (elWd) elWd.textContent = hidden ? 'Rp ••••••' : 'Rp ' + wd2.toLocaleString('id-ID');
+    if (elWe) elWe.textContent = hidden ? 'Rp ••••••' : 'Rp ' + we4.toLocaleString('id-ID');
   }
 
   function loadSettings() {
@@ -1256,16 +1353,26 @@
     const un = document.getElementById('userName');
     const bs = document.getElementById('baseSalary');
     if (un) un.value = s.userName || '';
-    if (bs) bs.value = s.baseSalary || '';
-    updateFormulaPreview();
+    if (bs) {
+      bs.value = s.baseSalary > 0 ? formatThousandsID(s.baseSalary) : '';
+      bs.addEventListener('input', () => {
+        if (!isPayHidden()) {
+          bs.value = formatThousandsID(bs.value);
+        } else {
+          bs.value = bs.value.replace(/\D/g, '');
+        }
+        updateFormulaPreview();
+      });
+    }
+    syncSalaryVisibility();
   }
 
   function handleSaveSettings() {
     const s = getSettings();
     s.userName = (document.getElementById('userName')?.value || '').trim();
-    s.baseSalary = parseFloat(document.getElementById('baseSalary')?.value) || 0;
+    s.baseSalary = parseCurrencyID(document.getElementById('baseSalary')?.value);
     persistSettings(s);
-    updateFormulaPreview();
+    syncSalaryVisibility();
     toast('Pengaturan disimpan', 'success');
   }
 
@@ -1376,20 +1483,20 @@
     }
   })();
 
-  // --- Sidebar toggle (mobile) ---
+  // --- Mobile nav menu toggle ---
   function toggleSidebar() {
-    const sb = document.getElementById('sidebar');
-    if (sb.classList.contains('open')) closeSidebar();
+    const nav = document.getElementById('topbarNav');
+    if (nav && nav.classList.contains('open')) closeSidebar();
     else {
-      sb.classList.add('open');
-      document.getElementById('sidebarBackdrop').classList.add('open');
+      nav?.classList.add('open');
+      document.getElementById('sidebarBackdrop')?.classList.add('open');
       const hb = document.getElementById('hamburger');
-      hb.classList.add('open');
-      hb.setAttribute('aria-expanded', 'true');
+      hb?.classList.add('open');
+      hb?.setAttribute('aria-expanded', 'true');
     }
   }
   function closeSidebar() {
-    document.getElementById('sidebar')?.classList.remove('open');
+    document.getElementById('topbarNav')?.classList.remove('open');
     document.getElementById('sidebarBackdrop')?.classList.remove('open');
     const hb = document.getElementById('hamburger');
     if (hb) {
@@ -1397,11 +1504,6 @@
       hb.setAttribute('aria-expanded', 'false');
     }
   }
-  document.querySelectorAll('.sidebar-nav a').forEach(a => {
-    a.addEventListener('click', () => {
-      if (window.innerWidth <= 768) closeSidebar();
-    });
-  });
 
   // --- Initial load ---
   (function() {
