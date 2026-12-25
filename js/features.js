@@ -126,6 +126,8 @@ function offerUndo(removed) {
     if (snapshot.revision !== revision) return toast('Data sudah berubah. Urungkan dibatalkan.', 'warning');
     await saveOvertime(getOvertime().concat(removed));
     if (currentView === 'settings') refreshPeriods();
+    else if (currentView === 'kalender') refreshCalendarEntries();
+    else if (currentView === 'riwayat') renderRiwayat();
     else if (!formDirty) navigateTo(currentView,true);
     toast('Catatan dikembalikan','success');
   }});

@@ -980,9 +980,12 @@
             <span class="badge ${safeBadge}">${safeCatLabel}</span>
           </div>
           <div class="event-title">${esc(e.activity) || 'Tanpa keterangan'}</div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;">
             ${!isPayHidden() && ePay ? `<div class="event-pay" style="margin-top:0;">Rp ${ePay.toLocaleString('id-ID')}</div>` : '<span></span>'}
-            <button type="button" class="btn btn-outline btn-sm" data-edit-id="${esc(e.id)}">Edit</button>
+            <div style="display:flex;gap:4px;margin-left:auto;">
+              <button type="button" class="btn btn-outline btn-sm" data-edit-id="${esc(e.id)}">Edit</button>
+              <button type="button" class="btn btn-danger-ghost btn-sm" data-delete-id="${esc(e.id)}">Hapus</button>
+            </div>
           </div>
         </div>`;
       });
@@ -991,7 +994,7 @@
 
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
-    overlay.setAttribute('data-day-modal', 'true');
+    overlay.dataset.dayModal = dateKey;
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.innerHTML = `
@@ -1019,6 +1022,9 @@
       close();
       openEntry();
     };
+    overlay.querySelectorAll('button[data-delete-id]').forEach(btn => {
+      btn.onclick = () => deleteEntry(btn.dataset.deleteId);
+    });
     overlay.querySelectorAll('button[data-edit-id]').forEach(btn => {
       btn.onclick = () => {
         const editId = btn.dataset.editId;
@@ -1298,15 +1304,23 @@
     if (pag) pag.innerHTML = pagHtml;
   }
 
+  function refreshCalendarEntries() {
+    const day = document.querySelector('[data-day-modal]')?.dataset.dayModal;
+    render();
+    if (day) showDay(day);
+  }
+
   async function deleteEntry(id) {
     const confirmed = await customConfirm('Hapus data lembur ini?');
     if (!confirmed) return;
     const data = getOvertime();
     const deleted = data.find(o => String(o.id) === String(id));
+    if (!deleted) return;
     const newData = data.filter(o => String(o.id) !== String(id));
     await saveOvertime(newData);
     offerUndo([deleted]);
-    renderRiwayat();
+    if (currentView === 'kalender') refreshCalendarEntries();
+    else if (currentView === 'riwayat') renderRiwayat();
   }
 
   // --- Settings ---

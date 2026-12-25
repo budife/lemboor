@@ -30,7 +30,8 @@ test('Lemboor production build', async t => {
   assert.equal(await page.getAttribute('html', 'data-theme'), null);
   await page.waitForSelector('#view-ringkasan.active');
   await page.waitForSelector('#aboutDialog[open]');
-  await page.click('#commitHistory summary');
+  await page.evaluate(()=> {window.fetch = async () => { throw new Error('Offline'); };});
+  await page.locator('#commitHistory summary').press('Enter');
   await page.waitForFunction(()=>byId('commitStatus').textContent.includes('tidak tersedia'));
   assert.equal(await page.locator('#commitList a').count(),5);
   await page.click('#aboutDialog .btn-primary');
@@ -229,6 +230,25 @@ test('Lemboor production build', async t => {
   assert.equal(await page.inputValue('#date'),await page.evaluate(()=>getLocalDateISO()));
   await page.keyboard.press('Escape');
   await page.waitForSelector('#view-kalender.active');
+  await page.evaluate(()=>{ currentDate = new Date(2026,11,31); render(); });
+  for (const mode of ['month','week']) {
+    if (mode === 'week') await page.click('#btnWeek');
+    const day = mode === 'week' ? '.week-header' : '.cal-day';
+    await page.click(day + '[onclick*="20261231"]');
+    const remove = '[data-day-modal] [data-delete-id="1"]';
+    if (process.env.LEMBOOR_SCREEN && mode === 'month') await page.screenshot({animations:'disabled',path:process.env.LEMBOOR_SCREEN+'/deleteDay.png'});
+    await page.click(remove);
+    await page.click('#cc-cancel');
+    assert.equal(await page.evaluate(()=>getOvertime().length),3);
+    await page.click(remove);
+    await page.click('#cc-ok');
+    await page.waitForSelector('[data-day-modal] .empty-state');
+    assert.equal(await page.evaluate(()=>getOvertime().length),2);
+    await page.getByText(/Urungkan/).click();
+    await page.waitForSelector(remove);
+    assert.equal(await page.evaluate(()=>getOvertime().length),3);
+    await page.click('[data-day-modal] [data-close]');
+  }
   await page.click('#aboutButton');
   if (process.env.LEMBOOR_SCREEN) await page.screenshot({path:process.env.LEMBOOR_SCREEN+'/about.png'});
   await page.mouse.click(3,3);
