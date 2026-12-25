@@ -1336,7 +1336,7 @@
     if (!confirmed) return;
     await commitData({overtime:[], settings:{}, dirty:false});
     formDirty = false;
-    ['lemboor_timer', 'draft_changed', STORAGE_KEYS.overtime, STORAGE_KEYS.settings, 'ea_draft', 'ea_last_backup', 'lemboor_theme', 'lemboor_hide_pay'].forEach(k => {
+    [aboutKey, 'lemboor_timer', 'draft_changed', STORAGE_KEYS.overtime, STORAGE_KEYS.settings, 'ea_draft', 'ea_last_backup', 'lemboor_theme', 'lemboor_hide_pay'].forEach(k => {
       try { localStorage.removeItem(k); } catch (e) {}
     });
     document.documentElement.removeAttribute('data-theme');

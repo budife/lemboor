@@ -75,6 +75,11 @@
         </nav>
 
         <div class="topbar-actions">
+          <button id="aboutButton" class="btn btn-outline btn-icon" type="button" aria-label="Tentang Lemboor dan pembaruan" title="Tentang Lemboor" aria-haspopup="dialog" aria-controls="aboutDialog">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.25"/>
+            </svg>
+          </button>
           <button class="btn btn-outline btn-icon" onclick="toggleTheme()" type="button" aria-label="Ganti tema" title="Ganti tema">
             <span class="theme-icon-slot" aria-hidden="true"></span>
           </button>
@@ -108,6 +113,32 @@
       <small>© <span id="footerYear"></span> Lemboor</small>
     </footer>
   </div>
+
+  <dialog id="aboutDialog" aria-labelledby="aboutTitle" aria-describedby="aboutIntro">
+    <form method="dialog">
+      <div class="spread">
+        <h2 id="aboutTitle">Tentang Lemboor</h2>
+        <button class="modal-close" aria-label="Tutup" autofocus>×</button>
+      </div>
+      <p id="aboutIntro">Catat lembur dan pantau estimasi penghasilan. Data tersimpan di browser ini. Gunakan backup JSON untuk pindah perangkat.</p>
+      <div class="spread">
+        <h3>Apa yang baru?</h3>
+        <time datetime="2026-12-25">25 Desember 2026</time>
+      </div>
+      <ul>
+        <li><strong>Timer lembur.</strong> Mulai, jeda, dan lanjutkan dari widget. Hasilnya bisa ditinjau sebelum disimpan.</li>
+        <li><strong>Catat lebih cepat.</strong> Pilih preset jam, gunakan saran kegiatan, atau duplikat catatan dari Riwayat.</li>
+        <li><strong>Target dan rekap.</strong> Pantau target bulanan, bandingkan jam, dan lihat tren setahun.</li>
+        <li><strong>Riwayat gaji.</strong> Tentukan bulan berlakunya gaji baru tanpa mengubah catatan lama.</li>
+        <li><strong>Kalender.</strong> Lihat intensitas lembur dan libur nasional 2026–2027.</li>
+        <li><strong>Backup.</strong> Lindungi file dengan kata sandi, tinjau isinya, dan gabungkan catatan.</li>
+      </ul>
+      <div class="spread about-end">
+        <span>Crafted by <strong>budife</strong></span>
+        <button class="btn btn-primary">Mengerti</button>
+      </div>
+    </form>
+  </dialog>
 
   <aside id="timerWidget" aria-label="Timer lembur" hidden>
     <button type="button" id="timerToggle" aria-controls="timerPanel" aria-expanded="false">

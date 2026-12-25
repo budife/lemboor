@@ -29,6 +29,18 @@ test('Lemboor production build', async t => {
   assert.deepEqual(errors, []);
   assert.equal(await page.getAttribute('html', 'data-theme'), null);
   await page.waitForSelector('#view-ringkasan.active');
+  await page.waitForSelector('#aboutDialog[open]');
+  await page.click('#aboutDialog .btn-primary');
+  await page.reload();
+  await page.waitForSelector('#view-ringkasan.active');
+  assert.equal(await page.isVisible('#aboutDialog'),false);
+  await page.click('#aboutButton');
+  await page.waitForSelector('#aboutDialog[open]');
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>localStorage.setItem('lemboor_seen_updates','old'));
+  await page.reload();
+  await page.waitForSelector('#aboutDialog[open]');
+  await page.click('#aboutDialog .modal-close');
   const home = page.url();
   const checkWidth = async name => {
     const edges = await page.evaluate(() => {
@@ -195,6 +207,10 @@ test('Lemboor production build', async t => {
   assert.equal(await page.locator('#view-catat.active').count(),1);
   await page.click('[onclick="resetForm()"]');
   await page.setViewportSize({width:360,height:780});
+  await page.click('#aboutButton');
+  if (process.env.LEMBOOR_SCREEN) await page.screenshot({path:process.env.LEMBOOR_SCREEN+'/about.png'});
+  await page.mouse.click(3,3);
+  await page.waitForSelector('#aboutDialog',{state:'hidden'});
   await page.locator('.toast').evaluateAll(messages=>messages.forEach(m=>m.remove()));
   for (const view of ['ringkasan','settings','kalender','import','riwayat','catat']) {
     await go(view);

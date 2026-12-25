@@ -1493,3 +1493,17 @@ dialog::backdrop { background:#18141088 }
 .footer-links svg { width:20px; height:20px }
 .footer-links a:hover,.footer-links a:focus-visible { color:var(--accent); background:var(--accent-soft) }
 .cat-footer small { display:block; font-size:12px; letter-spacing:.02em }
+
+#aboutDialog { width:min(510px,92vw); overscroll-behavior:contain }
+#aboutTitle { font-size:20px; letter-spacing:-.03em }
+#aboutIntro, .about-end span { color:var(--text-secondary) }
+#aboutDialog h3 { font-size:15px }
+#aboutDialog time { font-size:12px; color:var(--accent); background:var(--accent-soft); border-radius:20px; padding:4px 9px }
+#aboutDialog ul { list-style:disc; padding-left:18px; margin:14px 0 20px }
+#aboutDialog li { margin:9px 0; color:var(--text-secondary) }
+#aboutDialog li::marker { color:var(--accent) }
+#aboutDialog strong { color:var(--text) }
+.about-end { padding-top:16px; border-top:1px solid var(--border); font-size:13px }
+@media(max-width:480px) {
+  #aboutDialog { padding:18px; font-size:13px }
+}

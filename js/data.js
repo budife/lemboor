@@ -62,6 +62,26 @@ async function commitData(change) {
   }
 }
 
+const aboutKey = 'lemboor_seen_updates';
+function initAbout() {
+  const dialog = byId('aboutDialog');
+  const release = dialog.querySelector('time').dateTime;
+  function openAbout() {
+    setTimerOpen(false);
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    localStorage.setItem(aboutKey,release);
+  }
+  byId('aboutButton').onclick = openAbout;
+  dialog.addEventListener('click', e => {
+    if (e.target !== dialog) return;
+    const bounds = dialog.getBoundingClientRect();
+    if (e.clientX < bounds.left || e.clientX > bounds.right ||
+        e.clientY < bounds.top || e.clientY > bounds.bottom) dialog.close();
+  });
+  if (localStorage.getItem(aboutKey) !== release) openAbout();
+}
+
 async function startApp() {
   try {
     database = await new Promise((resolve,reject) => {
@@ -78,6 +98,7 @@ async function startApp() {
     restoreView();
     refreshReminder();
     updateTimer();
+    initAbout();
     setInterval(updateTimer,1000);
     setInterval(refreshReminder,60000);
   } catch (error) {
