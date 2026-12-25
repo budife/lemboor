@@ -18,7 +18,7 @@ function readDraft() {
   try { return JSON.parse(draftText()); } catch { return null; }
 }
 function storeDraft(draft) {
-  const text = JSON.stringify(draft);
+  const text = JSON.stringify({...draft,backupId:genId()});
   const shared = localStorage.getItem('ea_draft');
   if (shared === null || shared === draftBaseline) {
     localStorage.setItem('ea_draft',text);
@@ -31,7 +31,6 @@ function storeDraft(draft) {
     byId('overtimeForm').prepend(notice);
   }
   sessionStorage.setItem(tabDraftKey,text);
-  if (!localStorage.getItem('draft_changed')) localStorage.setItem('draft_changed','editing');
 }
 function discardDraft() {
   sessionStorage.removeItem(tabDraftKey);

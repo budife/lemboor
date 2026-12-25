@@ -1,18 +1,25 @@
-function markDraft() {
-  localStorage.setItem('draft_changed','1');
-  refreshReminder();
+// Only retain revision IDs, never another copy of the user's draft or timer.
+const backupVersionsKey = 'lemboor_backup_versions';
+function backupVersions(draft,timer) {
+  return [draft ? draft.backupId || 'legacy' : null,timer ? timer.backupId || 'legacy' : null];
 }
 function refreshReminder() {
-  const el = byId('backupReminder');
-  const pendingDraft = !byId('entryDialog') && !!readDraft();
+  const draft = readDraft();
+  const timer = readTimer();
+  const pendingDraft = !byId('entryDialog') && !!draft;
   const lastBackup = Number(localStorage.getItem('ea_last_backup'));
-  const draftChange = localStorage.getItem('draft_changed');
-  const changed = noticeDirty || (lastBackup
-    ? draftChange === '1' || (draftChange === 'editing' && pendingDraft)
-    : pendingDraft || readTimer());
-  el.hidden = !changed;
-  byId('draftNoticeAction').hidden = !pendingDraft;
-  syncNotices();
+  const [draftId,timerId] = backupVersions(draft,timer);
+  let saved = [null,null];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(backupVersionsKey));
+    if (Array.isArray(parsed)) saved = parsed;
+  } catch {}
+  const draftChanged = !byId('entryDialog') && draftId !== saved[0];
+
+  byId('backupStatus').textContent = lastBackup > 0
+    ? 'Backup terakhir · ' + new Date(lastBackup).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})
+    : 'Belum pernah backup';
+  syncNotices({backupReminder:noticeDirty || draftChanged || timerId !== saved[1],draftNoticeAction:pendingDraft});
 }
 function askPassword(create) {
   return new Promise(resolve=>{
@@ -136,6 +143,7 @@ async function exportJson() {
         JSON.stringify(backup.timer) !== JSON.stringify(readTimer()) || !await markExported(revision)) {
       return toast('File tersimpan, tetapi data sudah berubah. Buat backup lagi untuk menyertakan perubahan terbaru.', 'warning');
     }
+    localStorage.setItem(backupVersionsKey,JSON.stringify(backupVersions(backup.draft,backup.timer)));
     localStorage.setItem('ea_last_backup',String(Date.now()));
     localStorage.removeItem('draft_changed');
     refreshReminder();

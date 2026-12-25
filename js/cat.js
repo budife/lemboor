@@ -137,11 +137,12 @@
   function refresh() {
     cancelAnimationFrame(frame);
     last = 0;
+    if (!visible || document.hidden) return;
     const ratio = Math.min(devicePixelRatio,3);
     canvas.width = Math.round(300*ratio);
     canvas.height = Math.round(108*ratio);
     draw(reduced.matches ? .28 : seconds);
-    if (visible && !document.hidden && !reduced.matches) frame = requestAnimationFrame(tick);
+    if (!reduced.matches) frame = requestAnimationFrame(tick);
   }
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;

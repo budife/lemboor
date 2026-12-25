@@ -145,6 +145,8 @@ test('Lemboor production build', async t => {
   await restore({ overtime: [entry, { ...entry, id: '2', date: '20260230' }] }, true);
   await page.getByText('File JSON tidak valid', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => getOvertime()[0].pay), 35000);
+  assert.equal(await page.isChecked('#encryptBackup'),true);
+  await page.uncheck('#encryptBackup');
   await t.test('Cancelled and failed backups leave the reminder unchanged', async () => {
     const status = () => page.evaluate(async () => [
       localStorage.getItem('ea_last_backup'), (await latestData()).dirty,
@@ -187,6 +189,8 @@ test('Lemboor production build', async t => {
       await restore(JSON.parse(bytes));
     }
   }
+  await page.click('[data-view="import"]');
+  await page.uncheck('#encryptBackup');
   await t.test('File picker marks backup only after closing the stream', async()=>{
     assert.deepEqual(await page.evaluate(async()=>{
       const before = localStorage.getItem('ea_last_backup');
@@ -288,6 +292,7 @@ test('Lemboor production build', async t => {
   await page.click('#timerToggle');
   await page.waitForSelector('#elapsed');
   assert.equal(await page.textContent('#elapsed'),'01:45:00');
+  assert.match(await page.textContent('#timerPay'),/^Estimasi Rp /);
   await page.getByText('Selesai',{exact:true}).click();
   await page.waitForSelector('#entryDialog[open]');
   assert.equal(await page.textContent('#totalHours'),'1.75 jam');
@@ -309,6 +314,21 @@ test('Lemboor production build', async t => {
   assert.equal(await page.inputValue('#date'),await page.evaluate(()=>getLocalDateISO()));
   await page.keyboard.press('Escape');
   await page.waitForSelector('#view-kalender.active');
+  await t.test('Calendar distinguishes a new date from resuming the saved draft',async()=>{
+    await page.evaluate(()=>fillEntry('2026-09-14','17:00','23:00','Draft activity',30));
+    page.once('dialog',d=>d.accept());
+    await page.keyboard.press('Escape');
+    for (const choice of ['resume','new']) {
+      await page.evaluate(()=>showDay('20270109'));
+      await page.click('[data-add-date]');
+      await page.click('#draftChoice [value="'+choice+'"]');
+      await page.waitForSelector('#entryDialog[open]');
+      assert.deepEqual(await page.evaluate(()=>[byId('date').value,byId('activity').value,getTime24('end'),formPause()]),
+        choice === 'resume' ? ['2026-09-14','Draft activity','23:00',30] : ['2027-01-09','','19:00',0]);
+      await page.keyboard.press('Escape');
+    }
+    assert.equal(await page.evaluate(()=>readDraft()),null);
+  });
   await page.evaluate(async ()=>{
     currentDate = new Date(2026,11,31);
     const sample = {id:'cuti-test',date:'20261223',category:'cuti',startTime:'17:00',endTime:'20:00',totalHours:3,baseSalary:1730000};
@@ -354,6 +374,26 @@ test('Lemboor production build', async t => {
   for (const mode of ['month','week']) {
     if (mode === 'week') {
       await page.click('#btnWeek');
+      await t.test('Week scrolls to short overtime, keeps headers pinned and positions the clock',async()=>{
+        const layout = await page.evaluate(()=>{
+          const original = snapshot;
+          try {
+            snapshot = {...original,overtime:[{date:'20261231',startTime:'17:00',endTime:'17:15',category:'weekday'}]};
+            renderWeek();
+            updateWeekClock(new Date(2026,11,31,18,30));
+            const rect = selector=>document.querySelector(selector).getBoundingClientRect();
+            const label = rect('.week-event.short strong');
+            const scroll = rect('.week-scroll');
+            const header = rect('.week-header.today');
+            return [document.querySelector('.week-scroll').scrollTop>0,
+              Math.abs(header.top-scroll.top)<2,label.top>=header.bottom && label.bottom<=scroll.bottom,
+              label.left>=rect('.week-hours').right && label.right<=scroll.right,
+              getComputedStyle(document.querySelector('.week-event.short')).overflow,
+              Math.round((rect('.week-now').top-rect('.week-hours').top)/rect('.week-time').height*60)];
+          } finally {snapshot=original;renderWeek();}
+        });
+        assert.deepEqual(layout,[true,true,true,true,'visible',1110]);
+      });
       const blocks = await page.evaluate(()=>{
         const original = snapshot;
         try {
@@ -496,12 +536,18 @@ test('Lemboor production build', async t => {
       assert.equal(await b.evaluate(()=>byId('backupReminder').hidden),false);
       await b.evaluate(()=>window.showSaveFilePicker=undefined);
       const download = b.waitForEvent('download');
+      await b.uncheck('#encryptBackup');
       await b.click('[onclick="exportJson()"]');
       const backup = JSON.parse(fs.readFileSync(await (await download).path()));
       assert.equal(backup.overtime[0].activity,'Fresh');
       await b.click('#downloadCheck [value=saved]');
       await b.waitForFunction(()=>getOvertime().length===1);
       await a.waitForSelector('#noticeCount',{state:'hidden'});
+      await a.click('#view-ringkasan .page-header [onclick="openEntry()"]');
+      await a.fill('#activity','discard');
+      await a.click('[onclick="resetForm()"]');
+      await a.keyboard.press('Escape');
+      assert.equal(await a.evaluate(()=>byId('backupReminder').hidden),true);
       await a.evaluate(()=>saveOvertime(getOvertime()));
       await b.waitForSelector('#noticeCount');
       assert.equal(await b.evaluate(()=>byId('backupReminder').hidden),false);
@@ -518,6 +564,26 @@ test('Lemboor production build', async t => {
       assert.equal(await a.evaluate(()=>readDraft().activity),'First draft');
       assert.equal(await b.evaluate(()=>readDraft().activity),'Second draft');
       assert.equal(await b.isVisible('#draftNotice'),true);
+      for (const tab of [a,b]) {
+        tab.once('dialog',d=>d.accept());
+        await tab.keyboard.press('Escape');
+        await tab.waitForSelector('#entryDialog',{state:'detached'});
+      }
+      await a.click('[data-view="import"]');
+      await a.uncheck('#encryptBackup');
+      await a.evaluate(async()=>{
+        window.showSaveFilePicker = async()=>({createWritable:async()=>({write:async()=>{},close:async()=>{}})});
+        await exportJson();
+      });
+      assert.equal(await a.evaluate(()=>byId('backupReminder').hidden),true);
+      await b.reload();
+      await b.waitForSelector('#noticeCount');
+      assert.equal(await b.evaluate(()=>byId('backupReminder').hidden),false);
+      assert.match(await b.textContent('#backupStatus'),/Backup terakhir/);
+      for (const tab of [a,b]) {
+        await tab.click('#noticeButton');
+        await tab.click('#draftNoticeAction');
+      }
       await b.click('[onclick="resetForm()"]');
       assert.equal(await a.evaluate(()=>JSON.parse(localStorage.getItem('ea_draft')).activity),'First draft');
       await a.click('[onclick="resetForm()"]');

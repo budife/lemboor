@@ -113,8 +113,11 @@ async function commitData(change) {
 }
 
 const aboutKey = 'lemboor_seen_updates';
-function syncNotices() {
-  const active = byId('noticePanel').querySelectorAll('button:not(.modal-close):not([hidden])').length;
+const notices = {updateApp:false,newsNotice:false,backupReminder:false,draftNoticeAction:false};
+function syncNotices(changes = {}) {
+  Object.assign(notices,changes);
+  for (const [id,visible] of Object.entries(notices)) byId(id).hidden = !visible;
+  const active = Object.values(notices).filter(Boolean).length;
   byId('noticeCount').hidden = !active;
   byId('noticeCount').textContent = active;
   byId('noNotices').hidden = !!active;
@@ -128,7 +131,7 @@ function closeNotices(focus = false) {
 function initNotices() {
   window.addEventListener('storage',event=>{
     if (!event.key || event.key === 'lemboor_notice_change') reconcileNotices();
-    else if (['ea_draft','draft_changed','lemboor_timer','ea_last_backup','lemboor_reset'].includes(event.key)) refreshReminder();
+    else if (['ea_draft',backupVersionsKey,'lemboor_timer','ea_last_backup','lemboor_reset'].includes(event.key)) refreshReminder();
   });
   window.addEventListener('focus',reconcileNotices);
   window.addEventListener('pageshow',reconcileNotices);
@@ -146,7 +149,7 @@ function initNotices() {
   };
   byId('noticeClose').onclick = () => closeNotices(true);
   byId('backupReminder').onclick = () => navigateTo('import');
-  byId('draftNoticeAction').onclick = () => openEntry();
+  byId('draftNoticeAction').onclick = () => openEntry('resume');
   byId('newsNotice').onclick = () => byId('aboutButton').click();
   panel.addEventListener('click',e=>{
     if (e.target.closest('button')) closeNotices();
@@ -157,7 +160,6 @@ function initNotices() {
   document.addEventListener('click',e=>{
     if (!panel.hidden && !e.target.closest('.notice-wrap')) closeNotices();
   });
-  new MutationObserver(syncNotices).observe(byId('updateApp'),{attributes:true,attributeFilter:['hidden']});
   syncNotices();
 }
 
@@ -236,8 +238,7 @@ function initAbout() {
     dialog.showModal();
     dialog.scrollTop = 0;
     localStorage.setItem(aboutKey,release);
-    byId('newsNotice').hidden = true;
-    syncNotices();
+    syncNotices({newsNotice:false});
     loadHistory();
   }
   byId('aboutButton').onclick = openAbout;
@@ -249,15 +250,13 @@ function initAbout() {
   });
   window.addEventListener('storage',event=>{
     if (event.key === aboutKey && event.newValue === release) {
-      byId('newsNotice').hidden = true;
-      syncNotices();
+      syncNotices({newsNotice:false});
     }
   });
   const seen = localStorage.getItem(aboutKey);
   if (!seen) openAbout();
   else if (seen !== release) {
-    byId('newsNotice').hidden = false;
-    syncNotices();
+    syncNotices({newsNotice:true});
   }
 }
 

@@ -30,7 +30,7 @@ function enhanceForm() {
   });
 }
 function fillEntry(date,start,end,activity,pause) {
-  openEntry();
+  openEntry('resume');
   if (!byId('overtimeForm')) return false;
   byId('date').value = date;
   byId('activity').value = activity || '';
@@ -59,9 +59,9 @@ function readTimer() {
 }
 function writeTimer(timer) {
   if (!timer) setTimerOpen(false);
-  if (timer) localStorage.setItem('lemboor_timer',JSON.stringify(timer));
+  if (timer) localStorage.setItem('lemboor_timer',JSON.stringify({...timer,backupId:genId()}));
   else localStorage.removeItem('lemboor_timer');
-  markDraft();
+  refreshReminder();
   updateTimer();
 }
 function activeMs(t) { return Math.max(0,(t.pausedAt || Date.now())-t.start-t.pauses); }
@@ -142,5 +142,13 @@ function updateTimer() {
   byId('elapsed').textContent = [Math.floor(sec/3600), Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':');
   byId('timerLabel').textContent = byId('elapsed').textContent;
   const date = getLocalDateISO(new Date(t.start));
-  byId('timerPay').textContent = 'Estimasi ' + money(calcOvertimePay(sec/3600,detectCategoryFromISO(date),salaryAt(date)));
+  const times = timerTimes(t,t.pausedAt || Date.now());
+  const hours = times ? netHours(times.startTime,times.endTime,times.pause) : 0;
+  const settings = getSettings();
+  const salary = salaryAt(date,settings);
+  const rate = Number(settings.defaultRate) || 0;
+  byId('timerPay').textContent = (t.pausedAt || Date.now()) - t.start >= 86370000
+    ? 'Pisahkan sesi menjadi beberapa catatan'
+    : !salary && !rate ? 'Atur gaji pokok untuk melihat estimasi'
+    : 'Estimasi ' + money(computeEntryPay(hours,detectCategoryFromISO(date),salary,rate));
 }

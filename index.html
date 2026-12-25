@@ -83,6 +83,7 @@
               <button id="backupReminder" hidden><strong>Ada perubahan yang belum dicadangkan</strong><span>Buka backup →</span></button>
               <button id="draftNoticeAction" hidden><strong>Draf lembur belum disimpan</strong><span>Lanjutkan mengisi →</span></button>
               <button id="newsNotice" hidden><strong>Ada pembaruan di Lemboor</strong><span>Lihat riwayat commit →</span></button>
+              <p id="backupStatus"></p>
             </section>
           </div>
           <button id="aboutButton" class="btn btn-outline btn-icon" type="button" aria-label="Tentang Lemboor dan pembaruan" title="Tentang Lemboor" aria-haspopup="dialog" aria-controls="aboutDialog">
@@ -168,7 +169,7 @@
     sw.register('./sw.js').then(reg => {
       const showUpdate = () => {
         const button = document.getElementById('updateApp');
-        button.hidden = !reg.waiting || !sw.controller;
+        syncNotices({updateApp:!!reg.waiting && !!sw.controller});
         if (button.hidden) return;
         button.onclick = () => {
           if (!reg.waiting) return showUpdate();

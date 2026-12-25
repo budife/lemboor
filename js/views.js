@@ -90,7 +90,6 @@
   }
 
   // --- Prefill date when jumping from Kalender modal ---
-  let pendingCatatDate = null;
 
   // --- SPA Router ---
   const views = {};
@@ -235,8 +234,7 @@
     dialog.close();
     dialog.remove();
     formDirty = dialog.dataset.previousDirty === 'true';
-    if (localStorage.getItem('draft_changed') === 'editing' && readDraft()) markDraft();
-    else refreshReminder();
+    refreshReminder();
     if (saved) {
       if (currentView === 'ringkasan') renderDashboard();
       if (currentView === 'riwayat') renderRiwayat();
@@ -246,8 +244,33 @@
     return true;
   }
 
-  function openEntry() {
-    if (!snapshot || byId('entryDialog')) return;
+  function openEntry(mode = 'choose', selectedDate = null) {
+    if (!snapshot || byId('entryDialog') || byId('draftChoice')) return;
+    const saved = readDraft();
+    if (mode === 'choose' && saved) {
+      const choice = document.createElement('dialog');
+      choice.id = 'draftChoice';
+      choice.innerHTML = `<form method="dialog">
+        <h3>Ada draf lembur</h3>
+        <p>Lanjutkan draf tanggal ${esc(saved.date || 'sebelumnya')} atau mulai catatan baru${selectedDate ? ' untuk ' + esc(selectedDate) : ''}?</p>
+        <p>Memilih catatan baru akan menghapus draf ini.</p>
+        <div class="form-actions"><button class="btn" value="cancel">Batal</button>
+        <button class="btn btn-outline" value="new">Catatan baru</button>
+        <button class="btn btn-primary" value="resume">Lanjutkan draf</button></div></form>`;
+      const original = draftText();
+      choice.onclose = () => {
+        choice.remove();
+        if (choice.returnValue === 'resume') openEntry('resume');
+        if (choice.returnValue !== 'new') return;
+        if (draftText() !== original) return openEntry('choose',selectedDate);
+        draftBaseline = original;
+        discardDraft();
+        openEntry('new',selectedDate);
+      };
+      document.body.append(choice);
+      choice.showModal();
+      return;
+    }
     setTimerOpen(false);
     const container = document.createElement('dialog');
     container.id = 'entryDialog';
@@ -332,7 +355,7 @@
           event.clientY < r.top || event.clientY > r.bottom) closeEntry();
     };
     document.body.append(container);
-    initInputForm();
+    initInputForm(selectedDate,mode === 'new');
     enhanceForm();
     refreshReminder();
     container.showModal();
@@ -447,9 +470,9 @@
       <div class="io-grid">
         <div class="card">
           <h3 class="card-title">Backup &amp; Pulihkan (JSON)</h3>
-          <p style="color:var(--text-muted);font-size:13.5px;margin-bottom:16px;">Menyimpan <strong>semua isi aplikasi</strong>: catatan lembur, pengaturan (nama &amp; gaji pokok), draf, timer, dan preferensi tampilan. Cocok untuk cadangan penuh atau pindah perangkat.</p>
+          <p style="color:var(--text-muted);font-size:13.5px;margin-bottom:16px;">File berisi nama, gaji pokok, riwayat lembur, draf di tab ini, timer, dan preferensi. Tanpa enkripsi, siapa pun yang memiliki file bisa membacanya.</p>
           <div class="io-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
-            <label class="choice"><input type="checkbox" id="encryptBackup"> Enkripsi dengan kata sandi</label><button class="btn btn-primary" onclick="exportJson()">Download Backup (.json)</button>
+            <label class="choice"><input type="checkbox" id="encryptBackup" checked> Enkripsi dengan kata sandi</label><button class="btn btn-primary" onclick="exportJson()">Download Backup (.json)</button>
             <button class="btn btn-outline" onclick="document.getElementById('importJsonFile').click()">Pulihkan dari File (.json)</button>
             <input type="file" id="importJsonFile" accept=".json" style="display:none;" onchange="importJson(event)">
           </div>
@@ -674,8 +697,8 @@
   }
 
   // --- Input Form ---
-  function initInputForm() {
-    const draft = draftText();
+  function initInputForm(selectedDate, fresh) {
+    const draft = fresh ? null : draftText();
     draftBaseline = draft;
     if (draft) {
       try {
@@ -699,13 +722,12 @@
       setTime24('end', '19:00');
     }
 
-    if (pendingCatatDate) {
-      document.getElementById('date').value = pendingCatatDate;
-      pendingCatatDate = null;
+    if (selectedDate) {
+      document.getElementById('date').value = selectedDate;
       syncCategoryFromDate(true);
     }
 
-    setPause(readDraft()?.pauseMinutes || 0);
+    setPause(fresh ? 0 : readDraft()?.pauseMinutes || 0);
     updateTotalHours();
 
     const dateEl = document.getElementById('date');
@@ -856,13 +878,12 @@
     formDirty = false;
     setPause(0);
     document.getElementById('overtimeForm').reset();
-    const hadDraft = !!readDraft();
     document.getElementById('date').value = getLocalDateISO();
     syncCategoryFromDate(true);
     setTime24('start', '17:00');
     setTime24('end', '19:00');
     discardDraft();
-    if (hadDraft) markDraft();
+    refreshReminder();
     updateTotalHours();
   }
 
@@ -938,6 +959,26 @@
     if (cc) cc.innerHTML = html;
   }
 
+  function updateWeekClock(now = new Date()) {
+    const grid = document.querySelector('#view-kalender.active .week-grid');
+    if (!grid) return;
+    const key = getLocalDateKey(now);
+    let line = grid.querySelector('.week-now');
+    for (const cell of grid.querySelectorAll('[data-week-date]')) {
+      cell.classList.toggle('today',cell.dataset.weekDate === key);
+    }
+    const today = grid.querySelector('.week-column.today');
+    if (!today) return line?.remove();
+    if (!line) {
+      line = document.createElement('div');
+      line.className = 'week-now';
+    }
+    if (line.parentNode !== today) today.append(line);
+    line.style.top = (now.getHours()*60 + now.getMinutes())/14.4 + '%';
+  }
+  setInterval(()=>{ if (!document.hidden) updateWeekClock(); },60000);
+  document.addEventListener('visibilitychange',()=>{ if (!document.hidden) updateWeekClock(); });
+
   function renderWeek() {
     const overtime = getOvertime();
     const byDate = {};
@@ -952,13 +993,14 @@
         d.toLocaleString('id-ID', { day: 'numeric', month: 'short' }) + ' - ' +
         endDate.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
     }
+    let firstMinute = Infinity, firstDay = 0;
     let html = '<div class="week-scroll"><div class="week-grid">';
     html += '<div class="week-header" style="background:var(--bg-subtle);"></div>';
     for (let i = 0; i < 7; i++) {
       const day = new Date(d); day.setDate(day.getDate() + i);
       const dateKey = getLocalDateKey(day);
       const isToday = dateKey === todayKey;
-      html += `<div class="week-header${holidays[dateKey] || i===0 || i===6 ? ' day-off' : ''}${isToday ? ' today' : ''}" role="button" tabindex="0" onclick="showDay('${dateKey}')" style="cursor:pointer;">
+      html += `<div data-week-date="${dateKey}" class="week-header${holidays[dateKey] || i===0 || i===6 ? ' day-off' : ''}${isToday ? ' today' : ''}" role="button" tabindex="0" onclick="showDay('${dateKey}')" style="cursor:pointer;">
         <div class="day-name">${esc(day.toLocaleString('id-ID', { weekday: 'short' }))}</div>
         <div class="day-num">${day.getDate()}</div>
         ${holidays[dateKey] ? '<small class="holiday">'+holidays[dateKey]+'</small>' : ''}
@@ -977,7 +1019,7 @@
       const dateKey = getLocalDateKey(day);
       const priorKey = getLocalDateKey(previous);
       previous.setDate(previous.getDate() + 1);
-      html += `<div class="week-column${dateKey === todayKey ? ' today' : ''}">`;
+      html += `<div data-week-date="${dateKey}" class="week-column${dateKey === todayKey ? ' today' : ''}">`;
       const segments = [];
       for (const key of [priorKey,dateKey]) {
         for (const entry of byDate[key] || []) {
@@ -991,10 +1033,17 @@
         }
       }
       segments.sort((a,b)=>a.from-b.from);
-      for (const {entry,key,start,end,from,to} of segments) {
+      for (const [index,{entry,key,start,end,from,to}] of segments.entries()) {
+        if (from < firstMinute) { firstMinute = from; firstDay = i; }
+        // A short event keeps its exact length. Use spare space for its label.
+        const short = to-from < 24;
+        const spaceBelow = (segments[index+1]?.from ?? 1440) - from;
+        const spaceAbove = to - (segments[index-1]?.to ?? 0);
+        const size = !short ? '' : spaceBelow >= 25 ? ' short' :
+          spaceAbove >= 25 ? ' short above' : ' short compact';
         const category = CAT_CLASS[entry.category] || 'cat-weekday';
         const label = `${start}–${end}${entry.activity ? ' · ' + esc(entry.activity) : ''}`;
-        html += `<button type="button" class="week-event ${category}"
+        html += `<button type="button" class="week-event ${category}${size}"
           style="top:${from/14.4}%;height:${(to-from)/14.4}%"
           onclick="showDay('${key}')" title="${label}" aria-label="${label}">
           <strong>${start}–${end}</strong>${to-from >= 60 && entry.activity ? '<span>'+esc(entry.activity)+'</span>' : ''}
@@ -1004,7 +1053,16 @@
     }
     html += '</div></div>';
     const cc = document.getElementById('calendarContainer');
-    if (cc) cc.innerHTML = html;
+    if (!cc) return;
+    cc.innerHTML = html;
+    const scroll = cc.querySelector('.week-scroll');
+    updateWeekClock();
+    const hours = scroll.querySelector('.week-hours');
+    if (firstMinute !== Infinity) {
+      scroll.scrollTop = Math.max(0,firstMinute - 60) * hours.offsetHeight / 1440;
+      const column = scroll.querySelectorAll('.week-column')[firstDay];
+      scroll.scrollLeft = Math.max(0,column.offsetLeft - (scroll.clientWidth-column.offsetWidth)/2);
+    }
   }
 
   function calendarPay(amount) {
@@ -1089,9 +1147,8 @@
     overlay.querySelector('.modal-close').onclick = close;
     overlay.querySelector('[data-close]').onclick = close;
     overlay.querySelector('[data-add-date]').onclick = () => {
-      pendingCatatDate = isoDate;
       close();
-      openEntry();
+      openEntry('choose',isoDate);
     };
     overlay.querySelectorAll('[data-recalculate]').forEach(btn => {
       btn.onclick = () => recalculatePay(btn.dataset.recalculate);
@@ -1467,7 +1524,7 @@
     formDirty = false;
     sessionStorage.removeItem(tabDraftKey);
     localStorage.setItem('lemboor_reset',genId());
-    [aboutKey, 'lemboor_timer', 'draft_changed', STORAGE_KEYS.overtime, STORAGE_KEYS.settings, 'ea_draft', 'ea_last_backup', 'lemboor_theme', 'lemboor_hide_pay'].forEach(k => {
+    [aboutKey, backupVersionsKey, 'lemboor_timer', 'draft_changed', STORAGE_KEYS.overtime, STORAGE_KEYS.settings, 'ea_draft', 'ea_last_backup', 'lemboor_theme', 'lemboor_hide_pay'].forEach(k => {
       try { localStorage.removeItem(k); } catch (e) {}
     });
     document.documentElement.removeAttribute('data-theme');
