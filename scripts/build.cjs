@@ -2,18 +2,18 @@ const fs = require('node:fs');
 const { transformSync } = require('esbuild');
 
 const fontRoot = 'node_modules/@fontsource-variable/inter/';
-fs.mkdirSync('fonts', { recursive: true });
+for (const dir of ['js', 'css', 'fonts']) fs.mkdirSync(dir, { recursive: true });
 fs.copyFileSync(fontRoot + 'files/inter-latin-wght-normal.woff2', 'fonts/inter.woff2');
 fs.copyFileSync(fontRoot + 'LICENSE', 'fonts/Inter-LICENSE.txt');
 
 for (const [loader, files, output] of [
-  ['js', ['js/app.js', 'js/data.js', 'js/features.js', 'js/timer.js', 'js/cat.js', 'js/backup.js', 'js/views.js'], 'js/app.min.js'],
-  ['css', ['css/style.css'], 'css/style.min.css']
+  ['js', ['src/js/app.js', 'src/js/data.js', 'src/js/features.js', 'src/js/timer.js', 'src/js/cat.js', 'src/js/backup.js', 'src/js/views.js'], 'js/app.min.js'],
+  ['css', ['src/css/style.css'], 'css/style.min.css']
 ]) {
   let source = files.map(file => fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n')).join('\n');
   if (loader === 'js') {
     const release = require('node:crypto').createHash('sha256').update(source);
-    for (const file of ['index.html','css/style.css']) {
+    for (const file of ['index.html','src/css/style.css']) {
       release.update(fs.readFileSync(file,'utf8').replaceAll('\r\n','\n'));
     }
     source = source.replace('__LEMBOOR_RELEASE__', release.digest('hex').slice(0,16));

@@ -21,7 +21,7 @@ Catat jam lembur, lihat estimasi upah, dan pantau target bulanan tanpa membuat a
 | Notifikasi | Buka lonceng untuk melanjutkan draf, melihat waktu backup terakhir, atau memperbarui aplikasi. |
 | Export | Unduh laporan bulanan Excel tanpa nominal atau buat backup JSON untuk memulihkan data. |
 
-**Hari libur Indonesia.** Kalender memakai daftar libur nasional dari [Setneg 2026](https://www.setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2026) dan [Setneg 2027](https://setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2027). Daftar di `js/data.js` tidak mencakup cuti bersama. Di luar dua tahun tersebut, aplikasi hanya mendeteksi akhir pekan secara otomatis. Kategori bisa diubah secara manual.
+**Hari libur Indonesia.** Kalender memakai daftar libur nasional dari [Setneg 2026](https://www.setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2026) dan [Setneg 2027](https://setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2027). Daftar di `src/js/data.js` tidak mencakup cuti bersama. Di luar dua tahun tersebut, aplikasi hanya mendeteksi akhir pekan secara otomatis. Kategori bisa diubah secara manual.
 
 **Di bagian bawah halaman**, ketuk salah satu kucing agar melompat atau usap kepalanya untuk memunculkan hati.
 
@@ -49,12 +49,24 @@ Catatan dan pengaturan disimpan di IndexedDB. Saat pertama dibuka, aplikasi memi
 - **Pulihkan dari File** menampilkan pratinjau. **Gabung** hanya menambah catatan baru tanpa ID sama atau waktu tumpang tindih. Jika waktu dalam file bertabrakan, gunakan **Gabung** atau perbaiki file. Durasi yang tidak sesuai dengan waktu dan jeda akan ditolak. **Ganti semua** menimpa catatan dan memulihkan pengaturan, draf, timer dan preferensi yang disertakan.
 - Untuk menghapus satu periode, pilih bulan atau tahun di **Settings**. Penghapusan catatan atau periode bisa diurungkan dalam 10 detik selama belum ada perubahan lain. **Hapus Semua Data** bersifat permanen.
 
+## Struktur proyek
+
+| Lokasi | Isi |
+| --- | --- |
+| `src/js/` dan `src/css/` | Kode sumber aplikasi dan gaya tampilan |
+| `scripts/build.cjs` | Skrip untuk menyiapkan file yang dipublikasikan |
+| `js/`, `css/` dan `fonts/` | Hasil build untuk GitHub Pages. Edit sumber di `src/`, lalu jalankan build ulang. |
+| `tests/` | Pengujian aplikasi di browser |
+| `docs/archive/` | Arsip rancangan awal |
+
+`index.html`, `manifest.json` dan `sw.js` berada di direktori utama agar alamat aplikasi dan cakupan mode offline tetap sama. File HTML lain mengarahkan tautan lama ke tampilan yang sesuai.
+
 ## Pengembangan
 
 Gunakan Node.js 24, jalankan `npm ci` dan `npm run build`. Sajikan direktori root lewat server HTTP lokal. GitHub Pages memakai root cabang main.
 
-- `js/app.js` berisi kalkulasi, validasi dan generator XLSX. `js/data.js` menangani penyimpanan dan libur nasional.
-- `js/views.js` menangani navigasi dan tampilan, dibantu `js/features.js`, `js/backup.js` dan `js/timer.js`. Animasi kucing ada di `js/cat.js`. Edit gaya di `css/style.css`.
+- `src/js/app.js` berisi kalkulasi, validasi dan generator XLSX. `src/js/data.js` menangani penyimpanan dan libur nasional.
+- `src/js/views.js` menangani navigasi dan tampilan, dibantu `src/js/features.js`, `src/js/backup.js` dan `src/js/timer.js`. Animasi kucing ada di `src/js/cat.js`. Edit gaya di `src/css/style.css`.
 - Build menghasilkan JS dan CSS minified, menyalin font Inter lokal beserta lisensinya dan memperbarui versi cache `sw.js` berdasarkan isi aset. Sertakan hasil build saat merilis. Pengguna bisa memperbarui dari pemberitahuan aplikasi.
 - Jalankan `npm test` setelah build. Tes memakai Edge dalam profil sementara. Atur `BROWSER_CHANNEL=chrome` untuk Chrome.
 
