@@ -21,6 +21,24 @@ function salaryAt(date, settings = getSettings(), existing) {
 // The record and revision change atomically, including during migration and restore.
 let database;
 let snapshot;
+// Track backup status separately so a remote edit cannot advance a form's revision.
+let noticeDirty = false;
+let noticeRead = 0;
+function publishBackupStatus() {
+  ++noticeRead;
+  noticeDirty = snapshot.dirty;
+  try { localStorage.setItem('lemboor_notice_change',genId()); } catch {}
+}
+async function reconcileNotices() {
+  refreshReminder();
+  const read = ++noticeRead;
+  try {
+    const latest = await latestData();
+    if (read !== noticeRead) return;
+    noticeDirty = latest.dirty;
+    refreshReminder();
+  } catch (error) { console.warn('Gagal memeriksa status backup',error); }
+}
 const blankData = () => ({ overtime: [], settings: {}, revision: 0, dirty: false });
 function getOvertime() { return structuredClone(snapshot.overtime); }
 function getSettings() { return { ...DEFAULT_SETTINGS, ...structuredClone(snapshot.settings) }; }
@@ -51,6 +69,7 @@ function markExported(revision) {
     };
     tx.oncomplete = () => {
       if (saved && snapshot.revision <= revision) snapshot = saved;
+      if (saved) publishBackupStatus();
       resolve(Boolean(saved));
     };
     tx.onabort = () => reject(tx.error);
@@ -85,6 +104,7 @@ function transaction(change) {
 async function commitData(change) {
   try {
     await transaction(change);
+    publishBackupStatus();
     refreshReminder();
   } catch (error) {
     toast('Gagal menyimpan. Periksa ruang penyimpanan atau muat ulang jika tab lain berubah.', 'error');
@@ -106,12 +126,21 @@ function closeNotices(focus = false) {
   if (focus) byId('noticeButton').focus();
 }
 function initNotices() {
+  window.addEventListener('storage',event=>{
+    if (!event.key || event.key === 'lemboor_notice_change') reconcileNotices();
+    else if (['ea_draft','draft_changed','lemboor_timer','ea_last_backup','lemboor_reset'].includes(event.key)) refreshReminder();
+  });
+  window.addEventListener('focus',reconcileNotices);
+  window.addEventListener('pageshow',reconcileNotices);
+  document.addEventListener('visibilitychange',()=>{
+    if (!document.hidden) reconcileNotices();
+  });
   const panel = byId('noticePanel');
   const button = byId('noticeButton');
   button.onclick = () => {
     if (!panel.hidden) return closeNotices();
     setTimerOpen(false);
-    refreshReminder();
+    reconcileNotices();
     panel.hidden = false;
     button.setAttribute('aria-expanded','true');
   };
@@ -218,6 +247,12 @@ function initAbout() {
     if (e.clientX < bounds.left || e.clientX > bounds.right ||
         e.clientY < bounds.top || e.clientY > bounds.bottom) dialog.close();
   });
+  window.addEventListener('storage',event=>{
+    if (event.key === aboutKey && event.newValue === release) {
+      byId('newsNotice').hidden = true;
+      syncNotices();
+    }
+  });
   const seen = localStorage.getItem(aboutKey);
   if (!seen) openAbout();
   else if (seen !== release) {
@@ -235,6 +270,7 @@ async function startApp() {
       request.onerror = () => reject(request.error);
     });
     const migrated = await transaction();
+    noticeDirty = snapshot.dirty;
     for (const [key,original] of Object.entries(migrated || {})) {
       if (original !== null && localStorage.getItem(key) === original) localStorage.removeItem(key);
     }
@@ -245,7 +281,7 @@ async function startApp() {
     initNotices();
     initAbout();
     setInterval(updateTimer,1000);
-    setInterval(refreshReminder,60000);
+    setInterval(()=>{ if (!document.hidden) reconcileNotices(); },60000);
   } catch (error) {
     console.error(error);
     byId('mainContent').textContent = 'Data belum bisa dibuka. Izinkan penyimpanan browser dan muat ulang. Jangan hapus data situs.';

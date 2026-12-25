@@ -7,11 +7,10 @@ function refreshReminder() {
   const pendingDraft = !byId('entryDialog') && !!readDraft();
   const lastBackup = Number(localStorage.getItem('ea_last_backup'));
   const draftChange = localStorage.getItem('draft_changed');
-  const changed = snapshot.dirty || (lastBackup
+  const changed = noticeDirty || (lastBackup
     ? draftChange === '1' || (draftChange === 'editing' && pendingDraft)
     : pendingDraft || readTimer());
-  const overdue = Date.now()-lastBackup >= 7*86400000;
-  el.hidden = !changed || !overdue;
+  el.hidden = !changed;
   byId('draftNoticeAction').hidden = !pendingDraft;
   syncNotices();
 }

@@ -473,6 +473,8 @@ test('Lemboor production build', async t => {
       await b.waitForSelector('#view-ringkasan.active');
       await b.click('[data-view="import"]');
       await a.evaluate(o=>saveOvertime([o]),{...entry,totalHours:2,activity:'Fresh'});
+      await b.waitForSelector('#noticeCount');
+      assert.equal(await b.evaluate(()=>byId('backupReminder').hidden),false);
       await b.evaluate(()=>window.showSaveFilePicker=undefined);
       const download = b.waitForEvent('download');
       await b.click('[onclick="exportJson()"]');
@@ -480,8 +482,18 @@ test('Lemboor production build', async t => {
       assert.equal(backup.overtime[0].activity,'Fresh');
       await b.click('#downloadCheck [value=saved]');
       await b.waitForFunction(()=>getOvertime().length===1);
+      await a.waitForSelector('#noticeCount',{state:'hidden'});
+      await a.evaluate(()=>saveOvertime(getOvertime()));
+      await b.waitForSelector('#noticeCount');
+      assert.equal(await b.evaluate(()=>byId('backupReminder').hidden),false);
+      assert.equal(await b.evaluate(()=>snapshot.revision),1);
       await b.click('[data-view="ringkasan"]');
-      for (const tab of [a,b]) await tab.click('#view-ringkasan .page-header [onclick="openEntry()"]');
+      await a.click('#view-ringkasan .page-header [onclick="openEntry()"]');
+      await a.fill('#activity','First draft');
+      await b.waitForFunction(()=>!byId('draftNoticeAction').hidden);
+      await a.click('[onclick="resetForm()"]');
+      await b.waitForFunction(()=>byId('draftNoticeAction').hidden);
+      await b.click('#view-ringkasan .page-header [onclick="openEntry()"]');
       await a.fill('#activity','First draft');
       await b.fill('#activity','Second draft');
       assert.equal(await a.evaluate(()=>readDraft().activity),'First draft');

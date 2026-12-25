@@ -164,10 +164,11 @@
     const sw = navigator.serviceWorker;
     sw.register('./sw.js').then(reg => {
       const showUpdate = () => {
-        if (!reg.waiting || !sw.controller) return;
         const button = document.getElementById('updateApp');
-        button.hidden = false;
+        button.hidden = !reg.waiting || !sw.controller;
+        if (button.hidden) return;
         button.onclick = () => {
+          if (!reg.waiting) return showUpdate();
           if (!canLeave()) return;
           formDirty = false;
           sw.addEventListener('controllerchange', () => location.reload(), { once: true });
@@ -175,7 +176,21 @@
         };
       };
       showUpdate();
-      reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', showUpdate));
+      const watchInstall = () => reg.installing?.addEventListener('statechange', showUpdate);
+      watchInstall();
+      reg.addEventListener('updatefound', watchInstall);
+      sw.addEventListener('controllerchange', showUpdate);
+      let lastCheck = Date.now();
+      const checkUpdate = () => {
+        if (document.hidden) return;
+        showUpdate();
+        if (Date.now() - lastCheck < 60000) return;
+        lastCheck = Date.now();
+        reg.update().catch(() => {});
+      };
+      document.addEventListener('visibilitychange', checkUpdate);
+      window.addEventListener('pageshow', checkUpdate);
+      setInterval(checkUpdate, 300000);
     }).catch(() => {});
   }
   </script>
