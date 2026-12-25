@@ -63,11 +63,60 @@ async function commitData(change) {
 }
 
 const aboutKey = 'lemboor_seen_updates';
+function initCommitHistory() {
+  const history = byId('commitHistory');
+  const status = byId('commitStatus');
+  const saved = [
+    ['447ab5f','Panel About dan daftar pembaruan'],
+    ['5be3195','Dua kucing bermain benang di footer'],
+    ['07e5268','Riwayat gaji, timer, target dan backup'],
+    ['0058c60','Navigasi tab dengan URL bersih'],
+    ['2cf5df5','Backup JSON dan validasi lembur lintas hari']
+  ];
+  function render(rows) {
+    byId('commitList').replaceChildren(...rows.map(([sha,title])=>{
+      const link = document.createElement('a');
+      link.href = 'https://github.com/budife/lemboor/commit/' + sha;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const code = document.createElement('code');
+      code.textContent = sha.slice(0,7);
+      const text = document.createElement('span');
+      text.textContent = title;
+      link.append(code,text);
+      return link;
+    }));
+  }
+  render(saved);
+  let pending = false, lastFetch = 0;
+  history.ontoggle = async () => {
+    if (!history.open || pending || Date.now()-lastFetch < 300000) return;
+    pending = true;
+    status.textContent = 'Memuat dari GitHub…';
+    try {
+      const response = await fetch('https://api.github.com/repos/budife/lemboor/commits?sha=main&per_page=5',
+        {referrerPolicy:'no-referrer', signal:AbortSignal.timeout(6000)});
+      if (!response.ok) throw new Error();
+      const rows = (await response.json()).filter(r=>/^[a-f0-9]{40}$/.test(r.sha))
+        .map(r=>[r.sha,r.commit.message.split('\n')[0]]);
+      if (!rows.length) throw new Error();
+      render(rows);
+      lastFetch = Date.now();
+      status.textContent = 'Commit terbaru di main';
+    } catch {
+      render(saved);
+      status.textContent = 'GitHub tidak tersedia. Menampilkan pilihan commit tersimpan.';
+    } finally { pending = false; }
+  };
+}
+
 function initAbout() {
+  initCommitHistory();
   const dialog = byId('aboutDialog');
   const release = dialog.querySelector('time').dateTime;
   function openAbout() {
     setTimerOpen(false);
+    byId('commitHistory').open = false;
     dialog.showModal();
     dialog.scrollTop = 0;
     localStorage.setItem(aboutKey,release);

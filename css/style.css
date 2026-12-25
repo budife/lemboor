@@ -1507,3 +1507,11 @@ dialog::backdrop { background:#18141088 }
 @media(max-width:480px) {
   #aboutDialog { padding:18px; font-size:13px }
 }
+
+#commitHistory { border-top:1px solid var(--border); padding:14px 0 }
+#commitStatus { display:block; margin:10px 0 3px; color:var(--text-secondary) }
+#commitHistory a { color:var(--accent); text-decoration:none; font-size:13px }
+#commitHistory a:hover { text-decoration:underline }
+#commitList a { display:flex; align-items:baseline; gap:10px; padding:7px 0 }
+#commitList code { padding:2px 5px; background:var(--accent-soft); border-radius:5px; font-size:12px }
+#commitHistory .all-commits { display:inline-block; margin-top:10px; font-weight:600 }

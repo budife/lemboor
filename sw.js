@@ -1,4 +1,4 @@
-const CACHE_NAME = "lemboor-8ba654471ab8b048";
+const CACHE_NAME = "lemboor-16f2277edb21211d";
 const ASSETS = [
   './',
   './index.html',
@@ -25,6 +25,7 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     caches.match(e.request, { cacheName: CACHE_NAME, ignoreSearch: true }).then(r => r || fetch(e.request))
   );
