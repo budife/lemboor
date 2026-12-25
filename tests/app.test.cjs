@@ -485,6 +485,28 @@ test('Lemboor production build', async t => {
   const pixels = () => cat.evaluate(el=>el.toDataURL());
   const firstFrame = await pixels();
   await page.waitForFunction(first=>document.querySelector('#playCat').toDataURL()!==first,firstFrame);
+  await t.test('Clicking a cat jumps; stroking the other head only shows hearts',async()=>{
+    const box = await cat.boundingBox();
+    const at = (x,y)=>[box.x+x*box.width/120,box.y+y*box.width/120];
+    const reaction = ({right,jump})=>{
+      const canvas = document.querySelector('#playCat');
+      const w = canvas.width/2;
+      const data = canvas.getContext('2d').getImageData(right?w:0,0,w,canvas.height).data;
+      let heart = false, lifted = false;
+      for (let i=0;i<data.length;i+=4) {
+        if (data[i]===235 && data[i+1]===56 && data[i+2]===102) heart = true;
+        if (i<4*w*canvas.width*.105 && data[i]===239 && data[i+1]===151 && data[i+2]===71) lifted = true;
+      }
+      return heart && (!jump || lifted);
+    };
+    await page.mouse.click(...at(33,25));
+    await page.waitForFunction(reaction,{right:false,jump:true});
+    await page.mouse.move(...at(80,22));
+    await page.mouse.down();
+    await page.mouse.move(...at(89,22),{steps:6});
+    await page.mouse.up();
+    await page.waitForFunction(reaction,{right:true,jump:false});
+  });
   await page.emulateMedia({reducedMotion:'reduce'});
   const settle = () => page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
   await settle();

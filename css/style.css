@@ -1500,7 +1500,7 @@ dialog::backdrop { background:#18141088 }
   transform:translateY(35px);
 }
 .cat-stage::after { background:linear-gradient(to left,transparent,var(--border)) }
-#playCat { display:block; width:min(300px,100%); height:auto; aspect-ratio:25/9 }
+#playCat { touch-action:pan-y pinch-zoom; user-select:none; display:block; width:min(300px,100%); height:auto; aspect-ratio:25/9 }
 @media(max-width:768px) { .cat-footer { padding-inline:16px } }
 
 .footer-credit { font-size:14px; letter-spacing:-.01em }
