@@ -1,10 +1,9 @@
-const CACHE_NAME = "lemboor-v8";
+const CACHE_NAME = "lemboor-v11";
 const ASSETS = [
   './',
   './index.html',
   './css/style.css',
   './js/app.js',
-  './libs/xlsx.full.min.js',
   './manifest.json'
 ];
 

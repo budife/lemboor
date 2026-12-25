@@ -129,20 +129,18 @@
   }
   syncThemeUI();
 
-  // --- Lazy load SheetJS (only for importing Excel .xlsx/.xls) ---
-  let xlsxPromise = null;
-  function loadXlsx() {
-    if (typeof XLSX !== 'undefined') return Promise.resolve();
-    if (xlsxPromise) return xlsxPromise;
-    xlsxPromise = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'libs/xlsx.full.min.js';
-      s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => { xlsxPromise = null; reject(new Error('Gagal memuat library Excel')); };
-      document.head.appendChild(s);
-    });
-    return xlsxPromise;
+  // --- Show/Hide Total Uang Lembur (Ringkasan) ---
+  const EYE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+
+  function isPayHidden() {
+    try { return localStorage.getItem('lemboor_hide_pay') === '1'; } catch (e) { return false; }
+  }
+  function toggleHidePay() {
+    const next = !isPayHidden();
+    try { localStorage.setItem('lemboor_hide_pay', next ? '1' : '0'); } catch (e) {}
+    if (currentView === 'ringkasan') renderDashboard();
+    if (currentView === 'catat') updateTotalHours();
   }
 
   // --- 24-hour time picker helpers ---
@@ -274,8 +272,9 @@
               <select class="form-control" id="category">
                 <option value="weekday">Hari Kerja</option>
                 <option value="weekend">Akhir Pekan</option>
-                <option value="holiday">Libur</option>
+                <option value="cuti">Cuti</option>
               </select>
+              <span class="form-hint" id="categoryHint">Otomatis dari tanggal (kecuali Cuti).</span>
             </div>
           </div>
           <div class="form-row">
@@ -311,7 +310,10 @@
               <div class="pay-preview-label">Estimasi Uang Lembur</div>
               <span class="form-hint" id="payFormulaHint" style="margin-top:2px;"></span>
             </div>
-            <div class="pay-preview-value" id="estimatedPayDisplay">Rp 0</div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div class="pay-preview-value" id="estimatedPayDisplay">Rp 0</div>
+              <button type="button" class="eye-toggle" id="payEyeToggle" onclick="toggleHidePay()" aria-label="Sembunyikan uang lembur" title="Sembunyikan / tampilkan"></button>
+            </div>
           </div>
           <div class="form-actions">
             <button type="button" class="btn btn-outline" onclick="resetForm()">Reset</button>
@@ -367,7 +369,7 @@
           <option value="">Semua Kategori</option>
           <option value="weekday">Hari Kerja</option>
           <option value="weekend">Akhir Pekan</option>
-          <option value="holiday">Libur</option>
+          <option value="cuti">Cuti</option>
         </select>
         <input type="text" class="form-control filter-search" id="filterSearch" aria-label="Cari kegiatan" placeholder="Cari kegiatan..." oninput="riwayatPage=1;renderRiwayat()">
       </div>
@@ -385,8 +387,10 @@
     `;
     const tbody = document.getElementById('riwayatBody');
     tbody.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-delete-id]');
-      if (btn) deleteEntry(btn.dataset.deleteId);
+      const editBtn = e.target.closest('button[data-edit-id]');
+      if (editBtn) { openEditModal(editBtn.dataset.editId, () => renderRiwayat()); return; }
+      const delBtn = e.target.closest('button[data-delete-id]');
+      if (delBtn) deleteEntry(delBtn.dataset.deleteId);
     });
     renderRiwayat();
   });
@@ -412,17 +416,16 @@
         </div>
         <div class="card">
           <h3 class="card-title">Export Rekap Excel (.xlsx)</h3>
-          <p style="color:var(--text-muted);font-size:13.5px;margin-bottom:16px;">Download laporan lembur dengan styling rapi (Bulan, Tanggal, Kategori, Dari Jam, Sampai Jam, Total Jam, Kegiatan) <strong>tanpa uang lembur</strong>.</p>
+          <p style="color:var(--text-muted);font-size:13.5px;margin-bottom:12px;">Laporan lengkap <strong>tanggal 1 sampai akhir bulan</strong> (Tanggal, Hari, Status, Dari Jam, Sampai Jam, Total Jam, Kegiatan) <strong>tanpa uang lembur</strong>.</p>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label for="exportMonth">Pilih Bulan</label>
+            <select class="form-control" id="exportMonth"></select>
+          </div>
           <button class="btn btn-primary" onclick="exportBackup()">Export Excel</button>
-        </div>
-        <div class="card">
-          <h3 class="card-title">Import Excel (.xlsx / .xls)</h3>
-          <p style="color:var(--text-muted);font-size:13.5px;margin-bottom:12px;">Upload file Excel untuk menambahkan catatan lembur ke data yang ada.</p>
-          <input type="file" id="importFile" accept=".xlsx,.xls" class="form-control" style="margin-bottom:12px;" aria-label="Pilih file Excel">
-          <button class="btn btn-outline" onclick="importData()">Import Excel</button>
         </div>
       </div>
     `;
+    initExportMonths();
   });
 
   // --- View: Settings ---
@@ -443,7 +446,7 @@
           <div class="form-group">
             <label for="baseSalary">Gaji Pokok (Rp/bulan)</label>
             <input type="number" class="form-control" id="baseSalary" min="0" placeholder="Contoh: 6000000" oninput="updateFormulaPreview()">
-            <span class="form-hint">Hari Kerja: Jam 1 = 1,5× · Jam 2+ = 2× | Akhir Pekan/Libur: Jam 1–7 = 2× · Jam 8 = 3× · Jam 9+ = 4×</span>
+            <span class="form-hint">Hari Kerja & Cuti: Jam 1 = 1,5× · Jam 2+ = 2× | Akhir Pekan: Jam 1–7 = 2× · Jam 8 = 3× · Jam 9+ = 4×</span>
           </div>
         </div>
         <div class="formula-preview" id="formulaPreview">
@@ -474,9 +477,9 @@
   });
 
   // --- Shared view logic ---
-  const CAT_LABELS = { weekday: 'Hari Kerja', weekend: 'Akhir Pekan', holiday: 'Libur' };
-  const CAT_CLASS = { weekday: 'cat-weekday', weekend: 'cat-weekend', holiday: 'cat-holiday' };
-  const BADGE_CLASS = { weekday: 'badge-weekday', weekend: 'badge-weekend', holiday: 'badge-holiday' };
+  const CAT_LABELS = { weekday: 'Hari Kerja', weekend: 'Akhir Pekan', cuti: 'Cuti', holiday: 'Libur' };
+  const CAT_CLASS = { weekday: 'cat-weekday', weekend: 'cat-weekend', cuti: 'cat-cuti', holiday: 'cat-holiday' };
+  const BADGE_CLASS = { weekday: 'badge-weekday', weekend: 'badge-weekend', cuti: 'badge-cuti', holiday: 'badge-holiday' };
 
   function computeEntryPay(totalHours, category, baseSalary, legacyRate = 0) {
     if (baseSalary > 0) return calcOvertimePay(totalHours, category, baseSalary);
@@ -487,12 +490,15 @@
   // --- Dashboard ---
   function renderDashboard() {
     const overtime = getOvertime();
+    const settings = getSettings();
     const now = new Date();
     const currentMonth = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0');
     const thisMonth = overtime.filter(o => o.date && o.date.slice(0, 6) === currentMonth);
     const totalHours = thisMonth.reduce((s, o) => s + (Number(o.totalHours) || 0), 0);
-    const totalPay = thisMonth.reduce((s, o) => s + (Number(o.pay) || 0), 0);
+    const totalPay = thisMonth.reduce((s, o) => s + getEffectivePay(o, settings), 0);
     const avgHours = thisMonth.length > 0 ? (totalHours / thisMonth.length).toFixed(1) : '0';
+    const hidden = isPayHidden();
+    const payText = hidden ? 'Rp ••••••' : 'Rp ' + totalPay.toLocaleString('id-ID');
 
     document.getElementById('stats').innerHTML = `
       <div class="card stat-card">
@@ -511,8 +517,11 @@
         <div class="label">Rata-rata / Sesi</div>
       </div>
       <div class="card stat-card">
-        <div class="stat-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></div>
-        <div class="value accent" style="font-size:23px;">Rp ${totalPay.toLocaleString('id-ID')}</div>
+        <div class="stat-card-top">
+          <div class="stat-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></div>
+          <button type="button" class="eye-toggle" onclick="toggleHidePay()" aria-label="${hidden ? 'Tampilkan uang lembur' : 'Sembunyikan uang lembur'}" title="${hidden ? 'Tampilkan' : 'Sembunyikan'}">${hidden ? EYE_SVG : EYE_OFF_SVG}</button>
+        </div>
+        <div class="value accent" style="font-size:23px;">${payText}</div>
         <div class="label">Total Uang Lembur</div>
       </div>
     `;
@@ -537,9 +546,9 @@
       </div>
     `).join('') : '<div class="empty-state"><p>Belum ada data lembur 6 bulan terakhir.</p><button class="btn btn-primary btn-sm" onclick="navigateTo(\'catat\')">+ Catat Lembur</button></div>';
 
-    const cats = { weekday: 0, weekend: 0, holiday: 0 };
+    const cats = { weekday: 0, weekend: 0, cuti: 0 };
     thisMonth.forEach(o => {
-      const key = CAT_LABELS[o.category] ? o.category : 'weekday';
+      const key = (o.category === 'weekend' || o.category === 'holiday') ? 'weekend' : (o.category === 'cuti' ? 'cuti' : 'weekday');
       cats[key] += Number(o.totalHours) || 0;
     });
     const catTotal = Object.values(cats).reduce((a, b) => a + b, 0) || 1;
@@ -553,6 +562,22 @@
     `).join('') : '<div class="empty-state"><p>Belum ada data kategori bulan ini.</p></div>';
   }
 
+  function syncCategoryFromDate(forceAuto = false) {
+    const dateVal = document.getElementById('date')?.value;
+    const catEl = document.getElementById('category');
+    const hintEl = document.getElementById('categoryHint');
+    if (!dateVal || !catEl) return;
+    const detected = detectCategoryFromISO(dateVal);
+    if (forceAuto || catEl.value !== 'cuti') {
+      catEl.value = detected;
+    }
+    if (hintEl) {
+      hintEl.textContent = catEl.value === 'cuti'
+        ? 'Cuti (perhitungan sama dengan Hari Kerja).'
+        : `Terdeteksi otomatis: ${CAT_LABELS[detected]}.`;
+    }
+  }
+
   // --- Input Form ---
   function initInputForm() {
     const draft = localStorage.getItem('ea_draft');
@@ -560,17 +585,20 @@
       try {
         const d = JSON.parse(draft);
         document.getElementById('date').value = d.date || getLocalDateISO();
-        if (d.category) document.getElementById('category').value = d.category;
+        if (d.category === 'cuti') document.getElementById('category').value = 'cuti';
+        else syncCategoryFromDate(true);
         setTime24('start', d.startTime || '17:00');
         setTime24('end', d.endTime || '19:00');
         if (d.activity) document.getElementById('activity').value = d.activity;
       } catch (e) {
         document.getElementById('date').value = getLocalDateISO();
+        syncCategoryFromDate(true);
         setTime24('start', '17:00');
         setTime24('end', '19:00');
       }
     } else {
       document.getElementById('date').value = getLocalDateISO();
+      syncCategoryFromDate(true);
       setTime24('start', '17:00');
       setTime24('end', '19:00');
     }
@@ -578,11 +606,29 @@
     if (pendingCatatDate) {
       document.getElementById('date').value = pendingCatatDate;
       pendingCatatDate = null;
+      syncCategoryFromDate(true);
     }
 
     updateTotalHours();
 
-    ['date', 'category', 'startHour', 'startMin', 'endHour', 'endMin', 'activity'].forEach(id => {
+    const dateEl = document.getElementById('date');
+    if (dateEl) {
+      dateEl.addEventListener('change', () => { syncCategoryFromDate(false); updateTotalHours(); saveDraft(); });
+      dateEl.addEventListener('input', () => { syncCategoryFromDate(false); updateTotalHours(); saveDraft(); });
+    }
+    const catEl = document.getElementById('category');
+    if (catEl) {
+      catEl.addEventListener('change', () => {
+        const hintEl = document.getElementById('categoryHint');
+        if (hintEl) {
+          hintEl.textContent = catEl.value === 'cuti'
+            ? 'Cuti (perhitungan sama dengan Hari Kerja).'
+            : `Terdeteksi otomatis: ${CAT_LABELS[detectCategoryFromISO(document.getElementById('date')?.value)]}.`;
+        }
+      });
+    }
+
+    ['category', 'startHour', 'startMin', 'endHour', 'endMin', 'activity'].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('input', saveDraft);
@@ -662,11 +708,23 @@
     const currentSettings = getSettings();
     const baseSalary = Number(currentSettings.baseSalary) || 0;
     const legacyRate = Number(currentSettings.defaultRate) || 0;
+    const hidden = isPayHidden();
+    const eyeBtn = document.getElementById('payEyeToggle');
+    if (eyeBtn) {
+      eyeBtn.innerHTML = hidden ? EYE_SVG : EYE_OFF_SVG;
+      eyeBtn.setAttribute('aria-label', hidden ? 'Tampilkan uang lembur' : 'Sembunyikan uang lembur');
+      eyeBtn.setAttribute('title', hidden ? 'Tampilkan' : 'Sembunyikan');
+    }
+
     if (hintEl) {
       if (baseSalary > 0) {
-        hintEl.innerHTML = `Rumus Indonesia: Gaji Pokok Rp ${baseSalary.toLocaleString('id-ID')} ÷ 173`;
+        hintEl.innerHTML = hidden
+          ? 'Rumus Indonesia (Gaji Pokok ÷ 173)'
+          : `Rumus Indonesia: Gaji Pokok Rp ${baseSalary.toLocaleString('id-ID')} ÷ 173`;
       } else if (legacyRate > 0) {
-        hintEl.innerHTML = `Rate manual tersimpan: Rp ${legacyRate.toLocaleString('id-ID')}/jam`;
+        hintEl.innerHTML = hidden
+          ? 'Rate manual tersimpan'
+          : `Rate manual tersimpan: Rp ${legacyRate.toLocaleString('id-ID')}/jam`;
       } else {
         hintEl.innerHTML = `Belum ada gaji pokok. <a href="#settings" style="color:var(--accent);font-weight:600;text-decoration:underline;">Isi di Settings</a>`;
       }
@@ -674,14 +732,14 @@
 
     if (!s || !e) {
       totalEl.value = '';
-      if (payDisplay) payDisplay.textContent = 'Rp 0';
+      if (payDisplay) payDisplay.textContent = hidden ? 'Rp ••••••' : 'Rp 0';
       return;
     }
     const total = calcDurationHours(s, e);
     totalEl.value = total.toFixed(2) + ' jam';
     const cat = document.getElementById('category')?.value || 'weekday';
     const pay = computeEntryPay(total, cat, baseSalary, legacyRate);
-    if (payDisplay) payDisplay.textContent = 'Rp ' + pay.toLocaleString('id-ID');
+    if (payDisplay) payDisplay.textContent = hidden ? 'Rp ••••••' : 'Rp ' + pay.toLocaleString('id-ID');
   }
 
   function saveDraft() {
@@ -698,6 +756,7 @@
   function resetForm() {
     document.getElementById('overtimeForm').reset();
     document.getElementById('date').value = getLocalDateISO();
+    syncCategoryFromDate(true);
     setTime24('start', '17:00');
     setTime24('end', '19:00');
     localStorage.removeItem('ea_draft');
@@ -824,11 +883,12 @@
     // Close any existing day modal
     document.querySelectorAll('.modal-overlay[data-day-modal]').forEach(m => m.remove());
 
+    const settings = getSettings();
     const entries = getOvertime()
       .filter(o => o.date === dateKey)
       .sort((a, b) => normalizeTime24(a.startTime).localeCompare(normalizeTime24(b.startTime)));
     const totalH = entries.reduce((s, e) => s + (Number(e.totalHours) || 0), 0);
-    const totalPay = entries.reduce((s, e) => s + (Number(e.pay) || 0), 0);
+    const totalPay = entries.reduce((s, e) => s + getEffectivePay(e, settings), 0);
     const isoDate = `${dateKey.slice(0, 4)}-${dateKey.slice(4, 6)}-${dateKey.slice(6, 8)}`;
 
     const subtitle = entries.length > 0
@@ -845,13 +905,17 @@
         const safeBadge = BADGE_CLASS[e.category] || 'badge-weekday';
         const tStart = esc(normalizeTime24(e.startTime));
         const tEnd = esc(normalizeTime24(e.endTime));
+        const ePay = getEffectivePay(e, settings);
         bodyHtml += `<div class="day-event-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
             <div class="event-time" style="margin-bottom:0;">${tStart} — ${tEnd} (${(Number(e.totalHours) || 0).toFixed(2)} jam)</div>
             <span class="badge ${safeBadge}">${safeCatLabel}</span>
           </div>
           <div class="event-title">${esc(e.activity) || 'Tanpa keterangan'}</div>
-          ${Number(e.pay) ? `<div class="event-pay">Rp ${Number(e.pay).toLocaleString('id-ID')}</div>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
+            ${ePay ? `<div class="event-pay" style="margin-top:0;">Rp ${ePay.toLocaleString('id-ID')}</div>` : '<span></span>'}
+            <button type="button" class="btn btn-outline btn-sm" data-edit-id="${esc(e.id)}">Edit</button>
+          </div>
         </div>`;
       });
       bodyHtml += `</div>`;
@@ -888,11 +952,177 @@
       location.hash = 'catat';
       navigateTo('catat');
     };
+    overlay.querySelectorAll('button[data-edit-id]').forEach(btn => {
+      btn.onclick = () => {
+        const editId = btn.dataset.editId;
+        close();
+        openEditModal(editId, (updatedDateKey) => {
+          render();
+          showDay(updatedDateKey || dateKey);
+        });
+      };
+    });
     document.body.appendChild(overlay);
     overlay.querySelector('.modal-close').focus();
   }
 
+  // --- Shared Edit Modal (Kalender & Riwayat) ---
+  function openEditModal(id, onSaved) {
+    const data = getOvertime();
+    const entry = data.find(o => String(o.id) === String(id));
+    if (!entry) { toast('Data tidak ditemukan', 'error'); return; }
+
+    document.querySelectorAll('.modal-overlay[data-edit-modal]').forEach(m => m.remove());
+    const isoDate = entry.date && entry.date.length === 8
+      ? `${entry.date.slice(0, 4)}-${entry.date.slice(4, 6)}-${entry.date.slice(6, 8)}`
+      : getLocalDateISO();
+    const [sh, sm] = normalizeTime24(entry.startTime || '17:00').split(':');
+    const [eh, em] = normalizeTime24(entry.endTime || '19:00').split(':');
+    const catVal = entry.category === 'holiday' ? 'weekend' : (entry.category || detectCategoryFromISO(isoDate));
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.setAttribute('data-edit-modal', 'true');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.innerHTML = `
+      <div class="modal" style="max-width:480px;">
+        <div class="modal-header">
+          <div>
+            <h3>Edit Lembur</h3>
+            <div class="modal-subtitle">Ubah tanggal, jam (24 jam), kategori, atau kegiatan</div>
+          </div>
+          <button class="modal-close" type="button" aria-label="Tutup">&times;</button>
+        </div>
+        <form id="editOvertimeForm">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="editDate">Tanggal</label>
+              <input type="date" class="form-control" id="editDate" value="${esc(isoDate)}" required>
+            </div>
+            <div class="form-group">
+              <label for="editCategory">Kategori</label>
+              <select class="form-control" id="editCategory">
+                <option value="weekday"${catVal === 'weekday' ? ' selected' : ''}>Hari Kerja</option>
+                <option value="weekend"${catVal === 'weekend' ? ' selected' : ''}>Akhir Pekan</option>
+                <option value="cuti"${catVal === 'cuti' ? ' selected' : ''}>Cuti</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="editStartHour">Jam Mulai (24 jam)</label>
+              <div class="time-picker-24">
+                <select class="form-control" id="editStartHour" aria-label="Jam mulai">${buildHourOptions(sh || '17')}</select>
+                <span class="time-sep">:</span>
+                <select class="form-control" id="editStartMin" aria-label="Menit mulai">${buildMinOptions(sm || '00')}</select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="editEndHour">Jam Selesai (24 jam)</label>
+              <div class="time-picker-24">
+                <select class="form-control" id="editEndHour" aria-label="Jam selesai">${buildHourOptions(eh || '19')}</select>
+                <span class="time-sep">:</span>
+                <select class="form-control" id="editEndMin" aria-label="Menit selesai">${buildMinOptions(em || '00')}</select>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="editActivity">Kegiatan / Deskripsi</label>
+            <input type="text" class="form-control" id="editActivity" value="${esc(entry.activity || '')}" placeholder="Deskripsi pekerjaan">
+          </div>
+          <div class="pay-preview" style="margin-bottom:4px;">
+            <div>
+              <div class="pay-preview-label">Total Jam · Estimasi</div>
+              <span class="form-hint" id="editTotalHint" style="margin-top:2px;"></span>
+            </div>
+            <div class="pay-preview-value" id="editPayPreview" style="font-size:17px;">Rp 0</div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-outline btn-sm" type="button" data-cancel>Batal</button>
+            <button class="btn btn-primary btn-sm" type="submit">Simpan Perubahan</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    const close = () => overlay.remove();
+    const updatePreview = () => {
+      const s = getTime24('editStart');
+      const e = getTime24('editEnd');
+      const total = s && e ? calcDurationHours(s, e) : 0;
+      const cat = overlay.querySelector('#editCategory').value;
+      const currentSettings = getSettings();
+      const pay = computeEntryPay(total, cat, Number(currentSettings.baseSalary) || 0, Number(currentSettings.defaultRate) || 0);
+      overlay.querySelector('#editTotalHint').textContent = `${total.toFixed(2)} jam`;
+      overlay.querySelector('#editPayPreview').textContent = isPayHidden() ? 'Rp ••••••' : 'Rp ' + pay.toLocaleString('id-ID');
+    };
+
+    overlay.querySelector('#editDate').addEventListener('change', (ev) => {
+      const catSel = overlay.querySelector('#editCategory');
+      if (catSel.value !== 'cuti') catSel.value = detectCategoryFromISO(ev.target.value);
+      updatePreview();
+    });
+    ['editCategory', 'editStartHour', 'editStartMin', 'editEndHour', 'editEndMin'].forEach(elId => {
+      overlay.querySelector('#' + elId).addEventListener('change', updatePreview);
+    });
+    updatePreview();
+
+    overlay.querySelector('#editOvertimeForm').onsubmit = (ev) => {
+      ev.preventDefault();
+      const newDate = overlay.querySelector('#editDate').value;
+      const newCat = overlay.querySelector('#editCategory').value;
+      const newStart = getTime24('editStart');
+      const newEnd = getTime24('editEnd');
+      const newActivity = overlay.querySelector('#editActivity').value.trim();
+
+      if (!newDate) { toast('Tanggal harus diisi', 'error'); return; }
+      const newTotal = calcDurationHours(newStart, newEnd);
+      if (newTotal === 0) { toast('Jam selesai harus berbeda dari jam mulai', 'error'); return; }
+      if (newTotal > 24) { toast('Durasi tidak valid', 'error'); return; }
+
+      const newDateKey = newDate.replace(/-/g, '');
+      const others = getOvertime().filter(o => String(o.id) !== String(id));
+      const sameDay = others.filter(o => o.date === newDateKey);
+      if (sameDay.some(o => o.startTime === newStart && o.endTime === newEnd)) {
+        toast('Lembur dengan jam yang sama sudah ada', 'error'); return;
+      }
+      if (sameDay.some(o => isTimeOverlapping(newStart, newEnd, o.startTime, o.endTime))) {
+        toast('Waktu bertabrakan dengan lembur lain pada tanggal yang sama', 'error'); return;
+      }
+
+      const currentSettings = getSettings();
+      const baseSalary = Number(currentSettings.baseSalary) || 0;
+      const legacyRate = Number(currentSettings.defaultRate) || 0;
+      const newPay = computeEntryPay(newTotal, newCat, baseSalary, legacyRate);
+
+      const updated = {
+        ...entry,
+        date: newDateKey,
+        category: newCat,
+        startTime: newStart,
+        endTime: newEnd,
+        activity: newActivity,
+        baseSalary,
+        totalHours: newTotal,
+        pay: newPay
+      };
+      const all = getOvertime().map(o => String(o.id) === String(id) ? updated : o);
+      saveOvertime(all);
+      toast('Lembur berhasil diperbarui', 'success');
+      close();
+      if (typeof onSaved === 'function') onSaved(newDateKey);
+    };
+
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
+    overlay.querySelector('.modal-close').onclick = close;
+    overlay.querySelector('[data-cancel]').onclick = close;
+    document.body.appendChild(overlay);
+    overlay.querySelector('#editDate').focus();
+  }
+
   function updateStats() {
+    const settings = getSettings();
     const overtime = getOvertime();
     const cs = document.getElementById('calStats');
     if (!cs) return;
@@ -903,14 +1133,14 @@
       const weekEnd = getLocalDateKey(d);
       const we = overtime.filter(o => o.date >= weekStart && o.date <= weekEnd);
       const th = we.reduce((s, e) => s + (Number(e.totalHours) || 0), 0);
-      const tp = we.reduce((s, e) => s + (Number(e.pay) || 0), 0);
+      const tp = we.reduce((s, e) => s + getEffectivePay(e, settings), 0);
       cs.innerHTML = `<span class="cal-stat">Minggu ini: <strong>${we.length}</strong> lembur</span><span class="cal-stat">Total: <strong>${th.toFixed(1)}</strong> jam</span>` + (tp ? `<span class="cal-stat">Uang: <strong>Rp ${tp.toLocaleString('id-ID')}</strong></span>` : '');
       return;
     }
     const monthKey = currentDate.getFullYear() + String(currentDate.getMonth() + 1).padStart(2, '0');
     const me = overtime.filter(o => o.date && o.date.slice(0, 6) === monthKey);
     const th = me.reduce((s, e) => s + (Number(e.totalHours) || 0), 0);
-    const tp = me.reduce((s, e) => s + (Number(e.pay) || 0), 0);
+    const tp = me.reduce((s, e) => s + getEffectivePay(e, settings), 0);
     const days = new Set(me.map(o => o.date)).size;
     cs.innerHTML = `<span class="cal-stat">Bulan ini: <strong>${me.length}</strong> lembur</span><span class="cal-stat">Total: <strong>${th.toFixed(1)}</strong> jam</span><span class="cal-stat">Hari: <strong>${days}</strong></span>` + (tp ? `<span class="cal-stat">Uang: <strong>Rp ${tp.toLocaleString('id-ID')}</strong></span>` : '');
   }
@@ -955,10 +1185,11 @@
     const tbody = document.getElementById('riwayatBody');
     if (!tbody) return;
 
+    const settings = getSettings();
     tbody.innerHTML = pageData.length ? pageData.map(o => {
       const safeBadge = BADGE_CLASS[o.category] || 'badge-weekday';
       const safeCatLabel = esc(CAT_LABELS[o.category] || o.category);
-      const payVal = Number(o.pay) || 0;
+      const payVal = getEffectivePay(o, settings);
       const tStart = esc(normalizeTime24(o.startTime));
       const tEnd = esc(normalizeTime24(o.endTime));
       return `
@@ -969,7 +1200,12 @@
         <td><span class="badge ${safeBadge}">${safeCatLabel}</span></td>
         <td>${esc(o.activity) || '-'}</td>
         <td class="num">${payVal ? 'Rp ' + payVal.toLocaleString('id-ID') : '-'}</td>
-        <td><button class="btn btn-danger-ghost btn-sm" data-delete-id="${esc(o.id)}">Hapus</button></td>
+        <td>
+          <div style="display:flex;gap:4px;justify-content:flex-end;">
+            <button class="btn btn-outline btn-sm" data-edit-id="${esc(o.id)}">Edit</button>
+            <button class="btn btn-danger-ghost btn-sm" data-delete-id="${esc(o.id)}">Hapus</button>
+          </div>
+        </td>
       </tr>`;
     }).join('') : '<tr><td colspan="7" class="empty-state"><p>Belum ada data lembur yang cocok.</p></td></tr>';
 
@@ -1042,49 +1278,36 @@
   }
 
   // --- Import/Export ---
+  function initExportMonths() {
+    const sel = document.getElementById('exportMonth');
+    if (!sel) return;
+    const currentYM = getLocalDateKey().slice(0, 6);
+    const monthsSet = new Set([currentYM]);
+    getOvertime().forEach(o => {
+      if (o.date && /^\d{6}/.test(String(o.date))) monthsSet.add(String(o.date).slice(0, 6));
+    });
+    const months = Array.from(monthsSet).sort().reverse();
+    sel.innerHTML = '';
+    months.forEach(ym => {
+      const d = new Date(parseInt(ym.slice(0, 4), 10), parseInt(ym.slice(4, 6), 10) - 1, 1);
+      const opt = document.createElement('option');
+      opt.value = ym;
+      opt.textContent = d.toLocaleString('id-ID', { month: 'long', year: 'numeric' });
+      sel.appendChild(opt);
+    });
+    sel.value = currentYM;
+  }
+
   function exportBackup() {
     try {
       const s = getSettings();
-      exportToXlsx(getOvertime(), undefined, s.userName || '');
+      const ym = document.getElementById('exportMonth')?.value || getLocalDateKey().slice(0, 6);
+      exportToXlsx(getOvertime(), undefined, s.userName || '', ym);
       localStorage.setItem('ea_last_backup', Date.now().toString());
       toast('Export Excel (.xlsx) berhasil', 'success');
     } catch (err) {
       toast('Gagal membuat file Excel', 'error');
     }
-  }
-
-  async function importData() {
-    const input = document.getElementById('importFile');
-    const file = input?.files[0];
-    if (!file) { toast('Pilih file Excel dulu', 'error'); return; }
-    const confirmed = await customConfirm('Import akan menambahkan data ke data yang ada. Lanjutkan?');
-    if (!confirmed) return;
-    try {
-      await loadXlsx();
-    } catch (err) {
-      toast('Gagal memuat library Excel', 'error');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      try {
-        const wb = XLSX.read(e.target.result, { type: 'array' });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(ws);
-        const normalized = rows.map(normalizeEntry).filter(Boolean);
-        if (!normalized.length) {
-          toast('Tidak ada baris data valid di file Excel', 'error');
-          return;
-        }
-        const existing = getOvertime();
-        saveOvertime(existing.concat(normalized));
-        toast('Import berhasil: ' + normalized.length + ' data', 'success');
-        input.value = '';
-      } catch (err) {
-        toast('File Excel tidak valid', 'error');
-      }
-    };
-    reader.readAsArrayBuffer(file);
   }
 
   function exportJson() {

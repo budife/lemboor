@@ -174,7 +174,8 @@ function calcOvertimePay(totalHours, category, baseSalary) {
   const hourlyRate = baseSalary / 173;
   let pay = 0;
 
-  if (category === 'weekday') {
+  // Hari Kerja & Cuti menggunakan rumus yang sama: Jam 1 = 1.5x, Jam 2+ = 2x
+  if (category === 'weekday' || category === 'cuti') {
     if (totalHours >= 1) {
       pay += 1.5 * hourlyRate;
       if (totalHours > 1) pay += (totalHours - 1) * 2 * hourlyRate;
@@ -182,7 +183,7 @@ function calcOvertimePay(totalHours, category, baseSalary) {
       pay += totalHours * 1.5 * hourlyRate;
     }
   } else {
-    // weekend or holiday (6-day standard: 1-7 = 2x, 8 = 3x, 9+ = 4x)
+    // Akhir Pekan / Libur (6-day standard: 1-7 = 2x, 8 = 3x, 9+ = 4x)
     const hours = Math.min(totalHours, 7);
     pay += hours * 2 * hourlyRate;
     if (totalHours > 7) pay += Math.min(totalHours - 7, 1) * 3 * hourlyRate;
@@ -191,15 +192,34 @@ function calcOvertimePay(totalHours, category, baseSalary) {
   return Math.round(pay);
 }
 
+function getEffectivePay(entry, settings) {
+  if (!entry) return 0;
+  const savedPay = Number(entry.pay) || 0;
+  if (savedPay > 0) return savedPay;
+  const s = settings || getSettings();
+  const baseSalary = Number(s.baseSalary) || 0;
+  if (baseSalary > 0) return calcOvertimePay(Number(entry.totalHours) || 0, entry.category || 'weekday', baseSalary);
+  const legacyRate = Number(entry.rate || s.defaultRate) || 0;
+  if (legacyRate > 0) return Math.round((Number(entry.totalHours) || 0) * legacyRate);
+  return 0;
+}
+
+function detectCategoryFromISO(isoDate) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return 'weekday';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const day = new Date(y, m - 1, d).getDay();
+  return (day === 0 || day === 6) ? 'weekend' : 'weekday';
+}
+
 // --- Normalize entry (for imports & defensive reads) ---
 function normalizeEntry(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const date = formatDateYYYYMMDD(raw.date || raw['Tanggal'] || '');
   const startTime = normalizeTime24(raw.startTime || raw['Dari Jam'] || raw['Jam Mulai'] || '');
   const endTime = normalizeTime24(raw.endTime || raw['Sampai Jam'] || raw['Jam Selesai'] || '');
-  const validCat = ['weekday', 'weekend', 'holiday'];
+  const validCat = ['weekday', 'weekend', 'cuti', 'holiday'];
   const rawCat = String(raw.category || raw['Kategori'] || 'weekday').trim().toLowerCase();
-  const catMap = { 'hari kerja': 'weekday', 'akhir pekan': 'weekend', 'libur': 'holiday' };
+  const catMap = { 'hari kerja': 'weekday', 'akhir pekan': 'weekend', 'cuti': 'cuti', 'libur': 'holiday' };
   const category = validCat.includes(rawCat) ? rawCat : (catMap[rawCat] || 'weekday');
   const parsedHours = parseFloat(raw.totalHours ?? raw['Total Jam']);
   const totalHours = Number.isFinite(parsedHours) && parsedHours > 0
@@ -336,92 +356,146 @@ function buildZipStore(files) {
   return out;
 }
 
-function buildStyledXlsxBytes(overtimeList, userName = '') {
-  const catLabel = { weekday: 'Hari Kerja', weekend: 'Akhir Pekan', holiday: 'Libur' };
-  const sorted = overtimeList.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
-  const todayLabel = formatDateDisplay(getLocalDateKey());
-  const subtitle = userName
-    ? `Nama: ${userName}   |   Diekspor: ${todayLabel}   |   Total Catatan: ${sorted.length}`
-    : `Diekspor: ${todayLabel}   |   Total Catatan: ${sorted.length}`;
+const DAY_NAMES_ID = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+
+function buildStyledXlsxBytes(overtimeList, userName = '', yearMonth = '') {
+  const catLabel = { weekday: 'Hari Kerja', weekend: 'Akhir Pekan', cuti: 'Cuti', holiday: 'Libur' };
+  const ym = /^\d{6}$/.test(String(yearMonth)) ? String(yearMonth) : getLocalDateKey().slice(0, 6);
+  const year = parseInt(ym.slice(0, 4), 10);
+  const monthIdx = parseInt(ym.slice(4, 6), 10) - 1;
+  const monthName = MONTH_NAMES_ID[monthIdx] || ym.slice(4, 6);
+  const monthShort = MONTH_SHORT_ID[monthIdx] || ym.slice(4, 6);
+  const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+
+  // Group entries of the selected month by YYYYMMDD
+  const byDate = {};
+  let sessionCount = 0;
+  let totalHoursSum = 0;
+  overtimeList.forEach(o => {
+    if (!o.date || String(o.date).slice(0, 6) !== ym) return;
+    if (!byDate[o.date]) byDate[o.date] = [];
+    byDate[o.date].push(o);
+    sessionCount++;
+    totalHoursSum += Number(o.totalHours) || 0;
+  });
+  Object.keys(byDate).forEach(k => {
+    byDate[k].sort((a, b) => normalizeTime24(a.startTime).localeCompare(normalizeTime24(b.startTime)));
+  });
+  const activeDaysCount = Object.keys(byDate).length;
+
+  const startLabel = `01 ${monthShort} ${year}`;
+  const endLabel = `${String(daysInMonth).padStart(2, '0')} ${monthShort} ${year}`;
+  const subtitleParts = [];
+  if (userName) subtitleParts.push(`Nama: ${userName}`);
+  subtitleParts.push(`Periode: ${startLabel} – ${endLabel}`);
+  subtitleParts.push(`Hari Lembur: ${activeDaysCount} hari (${sessionCount} sesi)`);
+  const subtitle = subtitleParts.join('   |   ');
 
   const inlineStr = (ref, val, style) =>
     `<c r="${ref}" t="inlineStr" s="${style}"><is><t xml:space="preserve">${xmlEsc(val)}</t></is></c>`;
   const numCell = (ref, val, style) =>
     `<c r="${ref}" s="${style}"><v>${val}</v></c>`;
+  const emptyCell = (ref, style) =>
+    `<c r="${ref}" s="${style}"/>`;
 
   let rowsXml = '';
   // Row 1: Title banner
-  rowsXml += `<row r="1" ht="30" customHeight="1">${inlineStr('A1', 'REKAP LEMBUR', 1)}</row>`;
+  rowsXml += `<row r="1" ht="30" customHeight="1">${inlineStr('A1', `REKAP LEMBUR — ${monthName.toUpperCase()} ${year}`, 1)}</row>`;
   // Row 2: Subtitle
   rowsXml += `<row r="2" ht="20" customHeight="1">${inlineStr('A2', subtitle, 2)}</row>`;
   // Row 3: Spacer
   rowsXml += `<row r="3" ht="8" customHeight="1"/>`;
-  // Row 4: Table headers (NO uang lembur!)
-  const headers = ['No', 'Bulan', 'Tanggal', 'Kategori', 'Dari Jam', 'Sampai Jam', 'Total Jam', 'Kegiatan'];
-  const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+  // Row 4: Table headers (NO uang lembur / gaji!)
+  const headers = ['Tanggal', 'Hari', 'Status', 'Dari Jam', 'Sampai Jam', 'Total Jam', 'Kegiatan'];
+  const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
   rowsXml += `<row r="4" ht="26" customHeight="1">`;
   headers.forEach((h, i) => { rowsXml += inlineStr(`${cols[i]}4`, h, 3); });
   rowsXml += `</row>`;
 
-  // Data rows (starting at row 5)
+  // Rows 5.. : Every day from 1 to daysInMonth
   const firstDataRow = 5;
-  sorted.forEach((o, idx) => {
-    const r = firstDataRow + idx;
-    const isAlt = idx % 2 === 1;
-    const sCenter = isAlt ? 6 : 4;
-    const sLeft = isAlt ? 7 : 5;
-    const sNum = isAlt ? 9 : 8;
-    const hrs = Number(o.totalHours) || 0;
-    rowsXml += `<row r="${r}" ht="22" customHeight="1">`;
-    rowsXml += numCell(`A${r}`, idx + 1, sCenter);
-    rowsXml += inlineStr(`B${r}`, formatMonthYear(o.date), sLeft);
-    rowsXml += inlineStr(`C${r}`, formatDateDisplay(o.date), sCenter);
-    rowsXml += inlineStr(`D${r}`, catLabel[o.category] || o.category || 'Hari Kerja', sCenter);
-    rowsXml += inlineStr(`E${r}`, normalizeTime24(o.startTime) || '-', sCenter);
-    rowsXml += inlineStr(`F${r}`, normalizeTime24(o.endTime) || '-', sCenter);
-    rowsXml += numCell(`G${r}`, Number(hrs.toFixed(2)), sNum);
-    rowsXml += inlineStr(`H${r}`, o.activity || '-', sLeft);
-    rowsXml += `</row>`;
-  });
+  let r = firstDataRow;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateKey = ym + String(d).padStart(2, '0');
+    const dayObj = new Date(year, monthIdx, d);
+    const dow = dayObj.getDay();
+    const dayName = DAY_NAMES_ID[dow];
+    const isWeekend = (dow === 0 || dow === 6);
+    const dateLabel = `${String(d).padStart(2, '0')} ${monthShort} ${year}`;
+    const dayEntries = byDate[dateKey] || [];
 
-  const lastDataRow = sorted.length > 0 ? firstDataRow + sorted.length - 1 : firstDataRow;
-  const totalRow = sorted.length > 0 ? lastDataRow + 1 : firstDataRow + 1;
-  const totalHoursSum = sorted.reduce((s, o) => s + (Number(o.totalHours) || 0), 0);
-
-  if (sorted.length === 0) {
-    rowsXml += `<row r="5" ht="22" customHeight="1">${inlineStr('A5', 'Belum ada data lembur.', 5)}</row>`;
+    if (dayEntries.length === 0) {
+      // No overtime on this day
+      const sCenter = isWeekend ? 12 : (d % 2 === 0 ? 6 : 4);
+      const sLeft = isWeekend ? 13 : (d % 2 === 0 ? 7 : 5);
+      const sNum = isWeekend ? 14 : (d % 2 === 0 ? 9 : 8);
+      const status = isWeekend ? 'Akhir Pekan' : 'Hari Kerja';
+      rowsXml += `<row r="${r}" ht="20" customHeight="1">`;
+      rowsXml += inlineStr(`A${r}`, dateLabel, sCenter);
+      rowsXml += inlineStr(`B${r}`, dayName, sCenter);
+      rowsXml += inlineStr(`C${r}`, status, sCenter);
+      rowsXml += inlineStr(`D${r}`, '-', sCenter);
+      rowsXml += inlineStr(`E${r}`, '-', sCenter);
+      rowsXml += emptyCell(`F${r}`, sNum);
+      rowsXml += inlineStr(`G${r}`, '-', sLeft);
+      rowsXml += `</row>`;
+      r++;
+    } else {
+      dayEntries.forEach(o => {
+        const hrs = Number(o.totalHours) || 0;
+        const status = catLabel[o.category] || (isWeekend ? 'Akhir Pekan' : 'Hari Kerja');
+        // Active overtime rows get subtle soft highlight (or weekend highlight)
+        const sCenter = isWeekend ? 12 : 15;
+        const sLeft = isWeekend ? 13 : 16;
+        const sNum = isWeekend ? 14 : 17;
+        rowsXml += `<row r="${r}" ht="22" customHeight="1">`;
+        rowsXml += inlineStr(`A${r}`, dateLabel, sCenter);
+        rowsXml += inlineStr(`B${r}`, dayName, sCenter);
+        rowsXml += inlineStr(`C${r}`, status, sCenter);
+        rowsXml += inlineStr(`D${r}`, normalizeTime24(o.startTime) || '-', sCenter);
+        rowsXml += inlineStr(`E${r}`, normalizeTime24(o.endTime) || '-', sCenter);
+        rowsXml += numCell(`F${r}`, Number(hrs.toFixed(2)), sNum);
+        rowsXml += inlineStr(`G${r}`, o.activity || '-', sLeft);
+        rowsXml += `</row>`;
+        r++;
+      });
+    }
   }
+
+  const lastDataRow = r - 1;
+  const totalRow = r;
 
   // Summary row with SUM formula
   rowsXml += `<row r="${totalRow}" ht="25" customHeight="1">`;
   rowsXml += inlineStr(`A${totalRow}`, 'TOTAL JAM LEMBUR', 10);
-  rowsXml += `<c r="B${totalRow}" s="10"/><c r="C${totalRow}" s="10"/><c r="D${totalRow}" s="10"/><c r="E${totalRow}" s="10"/><c r="F${totalRow}" s="10"/>`;
-  rowsXml += `<c r="G${totalRow}" s="11"><f>SUM(G${firstDataRow}:G${lastDataRow})</f><v>${Number(totalHoursSum.toFixed(2))}</v></c>`;
-  rowsXml += `<c r="H${totalRow}" s="10"/>`;
+  rowsXml += emptyCell(`B${totalRow}`, 10);
+  rowsXml += emptyCell(`C${totalRow}`, 10);
+  rowsXml += emptyCell(`D${totalRow}`, 10);
+  rowsXml += emptyCell(`E${totalRow}`, 10);
+  rowsXml += `<c r="F${totalRow}" s="11"><f>SUM(F${firstDataRow}:F${lastDataRow})</f><v>${Number(totalHoursSum.toFixed(2))}</v></c>`;
+  rowsXml += inlineStr(`G${totalRow}`, `${activeDaysCount} hari · ${sessionCount} sesi lembur`, 18);
   rowsXml += `</row>`;
 
   const merges = [
-    'A1:H1',
-    'A2:H2',
-    ...(sorted.length === 0 ? ['A5:H5'] : []),
-    `A${totalRow}:F${totalRow}`
+    'A1:G1',
+    'A2:G2',
+    `A${totalRow}:E${totalRow}`
   ].map(ref => `<mergeCell ref="${ref}"/>`).join('');
 
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
   <cols>
-    <col min="1" max="1" width="6" customWidth="1"/>
-    <col min="2" max="2" width="18" customWidth="1"/>
-    <col min="3" max="3" width="15" customWidth="1"/>
-    <col min="4" max="4" width="15" customWidth="1"/>
+    <col min="1" max="1" width="15" customWidth="1"/>
+    <col min="2" max="2" width="12" customWidth="1"/>
+    <col min="3" max="3" width="14" customWidth="1"/>
+    <col min="4" max="4" width="11" customWidth="1"/>
     <col min="5" max="5" width="12" customWidth="1"/>
-    <col min="6" max="6" width="13" customWidth="1"/>
-    <col min="7" max="7" width="12" customWidth="1"/>
-    <col min="8" max="8" width="44" customWidth="1"/>
+    <col min="6" max="6" width="12" customWidth="1"/>
+    <col min="7" max="7" width="44" customWidth="1"/>
   </cols>
   <sheetData>${rowsXml}</sheetData>
-  <mergeCells count="${merges.match(/<mergeCell /g).length}">${merges}</mergeCells>
+  <mergeCells count="3">${merges}</mergeCells>
   <pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>
 </worksheet>`;
 
@@ -430,20 +504,24 @@ function buildStyledXlsxBytes(overtimeList, userName = '') {
   <numFmts count="1">
     <numFmt numFmtId="164" formatCode="0.00"/>
   </numFmts>
-  <fonts count="5">
+  <fonts count="7">
     <font><sz val="10"/><name val="Calibri"/><color rgb="FF1F1B16"/></font>
     <font><b/><sz val="15"/><name val="Calibri"/><color rgb="FFFDFBF8"/></font>
     <font><sz val="10"/><name val="Calibri"/><color rgb="FF5C5347"/></font>
     <font><b/><sz val="10"/><name val="Calibri"/><color rgb="FFFDFBF8"/></font>
     <font><b/><sz val="10.5"/><name val="Calibri"/><color rgb="FF1F1B16"/></font>
+    <font><sz val="10"/><name val="Calibri"/><color rgb="FF7D5428"/></font>
+    <font><b/><sz val="10"/><name val="Calibri"/><color rgb="FF1F1B16"/></font>
   </fonts>
-  <fills count="6">
+  <fills count="8">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FF6B563F"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFEDE7DC"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFFAF8F4"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFE6DDD0"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF6EEE1"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFECF2EC"/></patternFill></fill>
   </fills>
   <borders count="3">
     <border><left/><right/><top/><bottom/><diagonal/></border>
@@ -463,7 +541,7 @@ function buildStyledXlsxBytes(overtimeList, userName = '') {
     </border>
   </borders>
   <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-  <cellXfs count="12">
+  <cellXfs count="19">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
     <xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
@@ -476,6 +554,13 @@ function buildStyledXlsxBytes(overtimeList, userName = '') {
     <xf numFmtId="164" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
     <xf numFmtId="0" fontId="4" fillId="5" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
     <xf numFmtId="164" fontId="4" fillId="5" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="5" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="164" fontId="5" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="6" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="164" fontId="6" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="5" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
   </cellXfs>
 </styleSheet>`;
 
@@ -495,7 +580,7 @@ function buildStyledXlsxBytes(overtimeList, userName = '') {
 
   const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheets><sheet name="Rekap Lembur" sheetId="1" r:id="rId1"/></sheets>
+  <sheets><sheet name="${xmlEsc(monthName + ' ' + year)}" sheetId="1" r:id="rId1"/></sheets>
 </workbook>`;
 
   const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -514,15 +599,16 @@ function buildStyledXlsxBytes(overtimeList, userName = '') {
   ]);
 }
 
-function exportToXlsx(overtimeList, filename, userName = '') {
-  const bytes = buildStyledXlsxBytes(overtimeList, userName);
+function exportToXlsx(overtimeList, filename, userName = '', yearMonth = '') {
+  const ym = /^\d{6}$/.test(String(yearMonth)) ? String(yearMonth) : getLocalDateKey().slice(0, 6);
+  const bytes = buildStyledXlsxBytes(overtimeList, userName, ym);
   const blob = new Blob([bytes], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename || 'rekap-lemboor-' + getLocalDateKey() + '.xlsx';
+  a.download = filename || `rekap-lemboor-${ym.slice(0, 4)}-${ym.slice(4, 6)}.xlsx`;
   a.click();
   URL.revokeObjectURL(url);
 }
