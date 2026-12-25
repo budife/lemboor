@@ -164,12 +164,12 @@ function initNotices() {
 }
 
 const bundledCommits = [
-  ["bb32a345d17559b175dc07e4949e14a529258f97", "2026-12-25T19:23:28+07:00", "Update backup reminder only after successful file write or confirmed download"],
-  ["7de03c4a9f8f68ad0b687dadf2150039aae227ed", "2026-12-25T18:25:27+07:00", "Fix stale exports, restore validation, draft conflicts and time rounding; confirm zero-pay recalculation"],
-  ["7bb9239864a7a51b45dc4be42961a52989f893c2", "2026-12-25T18:14:17+07:00", "Show masked or zero pay and visibility controls in calendar summaries and day details"],
-  ["c8b486b9daef77ee3ec4d5148d79d4956c106ac1", "2026-12-25T18:11:26+07:00", "Add confirmed deletion and undo to calendar day details"],
-  ["532e8f49abf6c5dbd6b51ca0483f46843c8ffa0b", "2026-12-25T18:07:14+07:00", "Open overtime entry from buttons in a dialog instead of a separate tab"],
-  ["ccf4ab865a4c44ddac0717fd6e8792ae50ca921a", "2026-12-25T18:03:26+07:00", "Add expandable GitHub commit history to About with offline highlights"]
+  ["ed88da491f978648813e7ff3a40a5686f4c5a5bf", "2026-12-25T20:25:42+07:00", "Tambahkan lompatan dan hati pixel saat kucing footer diketuk atau diusap"],
+  ["81f597df9f2ab05584be0140e9b5094b2bf1df95", "2026-12-25T20:21:31+07:00", "Gunakan versi 1.0.0 untuk rilis pertama Lemboor"],
+  ["8fee2586cd943554ee9783339164c0c16653d0c3", "2026-12-25T20:14:43+07:00", "Pindahkan ikon mata ke samping Uang di Riwayat"],
+  ["24ae4abcbd4ded7ccda3d1f574b9a33e6975fe23", "2026-12-25T20:10:59+07:00", "Perbaiki draf dan status backup antar tab, aktifkan enkripsi default, dan rapikan kalender mingguan serta timer"],
+  ["05b7dc8d4f7091baaf857a30988161a917ce6130", "2026-12-25T19:50:31+07:00", "Sesuaikan posisi dan tinggi blok kalender mingguan dengan waktu lembur"],
+  ["52eaba090a49a23868a5b3e137e5b9b563db026a", "2026-12-25T19:46:06+07:00", "Sinkronkan notifikasi antar tab dan tampilkan perubahan sejak backup terakhir"]
 ];
 function initCommitHistory() {
   const status = byId('commitStatus');

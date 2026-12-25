@@ -1,7 +1,7 @@
 {
   "name": "Lemboor",
   "short_name": "Lemboor",
-  "description": "Tracker lembur pribadi",
+  "description": "Catat lembur, pantau estimasi upah dan target bulanan secara offline tanpa akun.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#d9d0c3",
