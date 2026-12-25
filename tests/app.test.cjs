@@ -61,7 +61,7 @@ test('Lemboor production build', async t => {
     });
     assert.deepEqual(edges.actual, edges.expected, name);
   };
-  for (const name of ['catat', 'kalender', 'riwayat', 'settings', 'ringkasan', 'import']) {
+  for (const name of ['kalender', 'riwayat', 'settings', 'ringkasan', 'import']) {
     await page.click('[data-view="' + name + '"]');
     await page.waitForSelector('#view-' + name + '.active');
     await checkWidth(name);
@@ -209,19 +209,32 @@ test('Lemboor production build', async t => {
   await page.waitForSelector('#elapsed');
   assert.equal(await page.textContent('#elapsed'),'01:45:00');
   await page.getByText('Selesai',{exact:true}).click();
-  await page.waitForSelector('#view-catat.active');
+  await page.waitForSelector('#entryDialog[open]');
   assert.equal(await page.textContent('#totalHours'),'1.75 jam');
   page.once('dialog',d=>d.dismiss());
-  await page.click('[data-view="settings"]');
-  assert.equal(await page.locator('#view-catat.active').count(),1);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#entryDialog[open]').count(),1);
   await page.click('[onclick="resetForm()"]');
+  await page.keyboard.press('Escape');
   await page.setViewportSize({width:360,height:780});
+  assert.equal(await page.locator('[data-view="catat"]').count(),0);
+  await page.click('#view-ringkasan .page-header button[onclick="openEntry()"]');
+  await page.waitForSelector('#entryDialog[open]');
+  if (process.env.LEMBOOR_SCREEN) await page.screenshot({path:process.env.LEMBOOR_SCREEN+'/entry.png'});
+  await page.click('#entryDialog .modal-close');
+  await page.waitForSelector('#view-ringkasan.active');
+  await go('kalender');
+  await page.click('#view-kalender .cal-day.today');
+  await page.click('[data-add-date]');
+  assert.equal(await page.inputValue('#date'),await page.evaluate(()=>getLocalDateISO()));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#view-kalender.active');
   await page.click('#aboutButton');
   if (process.env.LEMBOOR_SCREEN) await page.screenshot({path:process.env.LEMBOOR_SCREEN+'/about.png'});
   await page.mouse.click(3,3);
   await page.waitForSelector('#aboutDialog',{state:'hidden'});
   await page.locator('.toast').evaluateAll(messages=>messages.forEach(m=>m.remove()));
-  for (const view of ['ringkasan','settings','kalender','import','riwayat','catat']) {
+  for (const view of ['ringkasan','settings','kalender','import','riwayat']) {
     await go(view);
     await checkWidth(view);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),360,view);

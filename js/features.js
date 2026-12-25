@@ -1,6 +1,6 @@
 let formDirty = false;
 function canLeave() {
-  return !formDirty || confirm(currentView === 'catat'
+  return !formDirty || confirm(byId('entryDialog')
     ? 'Lembur belum disimpan. Tinggalkan formulir dan simpan sebagai draf?'
     : 'Perubahan belum disimpan. Tinggalkan tanpa menyimpan?');
 }

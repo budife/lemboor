@@ -1334,7 +1334,7 @@ dialog::backdrop { background:#18141088 }
 #timerPanel .presets { margin:0 }
 
 #backupReminder { white-space:normal; height:auto; text-align:left; color:var(--accent) }
-#overtimeForm .pay-preview { position:sticky; top:calc(var(--topbar-h) + 4px); z-index:2; box-shadow:var(--shadow) }
+#overtimeForm .pay-preview { position:sticky; top:0; z-index:2; box-shadow:var(--shadow) }
 .cal-day.has-ot { background:color-mix(in srgb,var(--accent) var(--heat),var(--bg-card)) }
 .cal-day.has-ot .day-num { background:var(--bg-card); border-radius:50% }
 .cal-day.today .day-num { background:var(--accent) }
@@ -1345,7 +1345,7 @@ dialog::backdrop { background:#18141088 }
   .topbar { backdrop-filter:none; -webkit-backdrop-filter:none; background:var(--bg-card) }
   .topbar-nav {
     display:grid; position:fixed; inset:auto 0 0; height:var(--dock); border-radius:0;
-    grid-template-columns:repeat(6,minmax(0,1fr)); gap:0; padding:6px 2px calc(6px + env(safe-area-inset-bottom));
+    grid-template-columns:repeat(5,minmax(0,1fr)); gap:0; padding:6px 2px calc(6px + env(safe-area-inset-bottom));
     box-shadow:0 -3px 12px #1913080a; animation:none;
   }
   .topbar-nav li a { flex-direction:column; justify-content:center; gap:5px; font-size:clamp(8px,2.5vw,11px); padding:6px 0; height:100%; letter-spacing:-.02em }
@@ -1515,3 +1515,25 @@ dialog::backdrop { background:#18141088 }
 #commitList a { display:flex; align-items:baseline; gap:10px; padding:7px 0 }
 #commitList code { padding:2px 5px; background:var(--accent-soft); border-radius:5px; font-size:12px }
 #commitHistory .all-commits { display:inline-block; margin-top:10px; font-weight:600 }
+
+body:has(#entryDialog[open]) { overflow:hidden }
+#entryDialog { width:min(660px,94vw); padding:0; max-height:92dvh; overscroll-behavior:contain }
+#entryDialog .page-header { padding:18px 20px 0; margin:0; display:grid; grid-template-columns:1fr auto; gap:8px }
+#entryTitle { font-size:21px; letter-spacing:-.03em }
+#entryDialog .page-subtitle { font-size:13px }
+#entryDialog .card { padding:16px 20px; border:none; box-shadow:none }
+#entryDialog label { margin:0 0 5px }
+#entryDialog input,#entryDialog select { margin:0 }
+#entryDialog .form-actions { padding:4px 0 }
+#entryDialog .toast { bottom:18px }
+@media(max-width:480px) {
+  #entryDialog .card { padding:12px }
+  #entryDialog .form-group { margin-bottom:10px; min-width:0 }
+  #entryDialog .form-row:has(#startHour) { grid-template-columns:1fr 1fr; gap:10px }
+  #entryDialog .time-picker-24 { gap:2px }
+  #entryDialog .time-picker-24 select { padding:4px; min-width:0; width:100% }
+  #entryDialog .pay-preview { margin-bottom:12px }
+  #entryDialog .page-subtitle { display:none }
+  #entryDialog .page-header { padding:14px 12px 0 }
+  #entryDialog .presets { justify-content:space-between }
+}

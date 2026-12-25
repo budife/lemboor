@@ -34,7 +34,7 @@
     const next = !isPayHidden();
     try { localStorage.setItem('lemboor_hide_pay', next ? '1' : '0'); } catch (e) {}
     if (currentView === 'ringkasan') renderDashboard();
-    if (currentView === 'catat') updateTotalHours();
+    if (byId('overtimeForm')) updateTotalHours();
     if (currentView === 'settings') syncSalaryVisibility();
     if (currentView === 'riwayat') renderRiwayat();
     if (currentView === 'kalender') render();
@@ -98,6 +98,7 @@
 
   function navigateTo(viewName, replace = false) {
     if (!snapshot) return;
+    if (byId('entryDialog') && !closeEntry()) return;
     if (!canLeave()) {
       if (replace) history.pushState({view:currentView}, '', location.pathname);
       return;
@@ -122,7 +123,6 @@
     });
     const titles = {
       ringkasan: 'Ringkasan',
-      catat: 'Catat Lembur',
       kalender: 'Kalender Lembur',
       riwayat: 'Riwayat Lembur',
       import: 'Backup & Export',
@@ -142,7 +142,9 @@
     let saved;
     try { saved = sessionStorage.getItem('lemboor_view'); } catch {}
     // Accept old bookmarks once and replace their URL without adding a history entry.
-    navigateTo(location.hash.slice(1) || history.state?.view || saved || 'ringkasan', true);
+    const target = location.hash.slice(1) || history.state?.view || saved || 'ringkasan';
+    navigateTo(target === 'catat' ? 'ringkasan' : target, true);
+    if (target === 'catat') openEntry();
   }
 
   window.addEventListener('popstate', restoreView);
@@ -194,7 +196,7 @@
             <select class="form-control" id="dashMonthSelect" aria-label="Pilih bulan ringkasan" style="width:auto;min-height:34px;padding:4px 10px;font-size:13.5px;font-weight:600;"></select>
             <button class="btn btn-outline btn-sm" type="button" onclick="shiftDashboardMonth(1)" aria-label="Bulan berikutnya">&raquo;</button>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="navigateTo('catat')" style="min-height:34px;">
+          <button class="btn btn-primary btn-sm" onclick="openEntry()" style="min-height:34px;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
             Catat Lembur
           </button>
@@ -223,14 +225,36 @@
     renderDashboard();
   });
 
-  // --- View: Catat Lembur ---
-  registerView('catat', function(container) {
+  function closeEntry(saved = false) {
+    const dialog = byId('entryDialog');
+    if (!dialog || (!saved && !canLeave())) return false;
+    formDirty = dialog.dataset.previousDirty === 'true';
+    dialog.close();
+    dialog.remove();
+    if (saved) {
+      if (currentView === 'ringkasan') renderDashboard();
+      if (currentView === 'riwayat') renderRiwayat();
+      if (currentView === 'kalender') render();
+      if (currentView === 'import') views.import(byId('view-import'));
+    }
+    return true;
+  }
+
+  function openEntry() {
+    if (!snapshot || byId('entryDialog')) return;
+    setTimerOpen(false);
+    const container = document.createElement('dialog');
+    container.id = 'entryDialog';
+    container.setAttribute('aria-labelledby','entryTitle');
+    container.dataset.previousDirty = String(formDirty);
+    formDirty = false;
     container.innerHTML = `
       <div class="page-header">
         <div>
-          <h1>Catat Lembur</h1>
-          <p class="page-subtitle">Format jam 24 jam · Uang lembur dihitung otomatis dari Gaji Pokok</p>
+          <h2 id="entryTitle">Catat Lembur</h2>
+          <p class="page-subtitle">Gunakan format 24 jam. Draf tersimpan otomatis.</p>
         </div>
+        <button class="modal-close" type="button" aria-label="Tutup formulir" onclick="closeEntry()" autofocus>×</button>
       </div>
       <div class="card">
         <form id="overtimeForm">
@@ -261,7 +285,7 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label for="startHour">Jam Mulai (24 jam)</label>
+              <label for="startHour">Jam mulai</label>
               <div class="time-picker-24">
                 <select class="form-control" id="startHour" aria-label="Jam mulai">${buildHourOptions('17')}</select>
                 <span class="time-sep">:</span>
@@ -269,7 +293,7 @@
               </div>
             </div>
             <div class="form-group">
-              <label for="endHour">Jam Selesai (24 jam)</label>
+              <label for="endHour">Jam selesai</label>
               <div class="time-picker-24">
                 <select class="form-control" id="endHour" aria-label="Jam selesai">${buildHourOptions('19')}</select>
                 <span class="time-sep">:</span>
@@ -290,9 +314,22 @@
         </form>
       </div>
     `;
+    container.oncancel = event => {
+      event.preventDefault();
+      if (byId('cc-cancel')) byId('cc-cancel').click();
+      else closeEntry();
+    };
+    container.onclick = event => {
+      if (event.target !== container) return;
+      const r = container.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right ||
+          event.clientY < r.top || event.clientY > r.bottom) closeEntry();
+    };
+    document.body.append(container);
     initInputForm();
     enhanceForm();
-  });
+    container.showModal();
+  }
 
   // --- View: Kalender ---
   registerView('kalender', function(container) {
@@ -302,6 +339,7 @@
           <h1>Kalender Lembur</h1>
           <p class="page-subtitle">Klik tanggal untuk membuka detail lembur dalam pop-up</p>
         </div>
+        <button class="btn btn-primary btn-sm" onclick="openEntry()">+ Catat Lembur</button>
       </div>
       <div class="cal-toolbar">
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -332,6 +370,7 @@
           <h1>Riwayat Lembur</h1>
           <p class="page-subtitle">Filter, cari, dan kelola semua catatan lembur (format 24 jam)</p>
         </div>
+        <button class="btn btn-primary btn-sm" onclick="openEntry()">+ Catat Lembur</button>
       </div>
       <div class="filter-bar">
         <button class="btn btn-sm" onclick="toggleHidePay()" id="historyPay"></button>
@@ -563,7 +602,7 @@
         <div class="bar-bg"><div class="bar-fill" style="width:${(m.hours / maxH * 100)}%;opacity:${m.key === dashboardMonth ? '1' : '0.45'}"></div></div>
         <div class="value">${m.hours.toFixed(1)}j</div>
       </div>
-    `).join('') : '<div class="empty-state"><p>Belum ada data lembur 6 bulan terakhir.</p><button class="btn btn-primary btn-sm" onclick="navigateTo(\'catat\')">+ Catat Lembur</button></div>';
+    `).join('') : '<div class="empty-state"><p>Belum ada data lembur 6 bulan terakhir.</p><button class="btn btn-primary btn-sm" onclick="openEntry()">+ Catat Lembur</button></div>';
 
     const cats = { weekday: 0, weekend: 0, cuti: 0, holiday: 0 };
     thisMonth.forEach(o => {
@@ -710,8 +749,9 @@
         const data = getOvertime();
         data.push(entry);
         await saveOvertime(data);
+        localStorage.removeItem('ea_draft');
+        closeEntry(true);
         toast('Lembur berhasil dicatat', 'success');
-        resetForm();
       };
     }
   }
@@ -977,7 +1017,7 @@
     overlay.querySelector('[data-add-date]').onclick = () => {
       pendingCatatDate = isoDate;
       close();
-      navigateTo('catat');
+      openEntry();
     };
     overlay.querySelectorAll('button[data-edit-id]').forEach(btn => {
       btn.onclick = () => {
@@ -1390,7 +1430,7 @@
     }
     if (document.querySelector('.modal-overlay')) return;
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-    if (e.key === 'n' || e.key === 'N') { navigateTo('catat'); }
+    if (e.key === 'n' || e.key === 'N') { openEntry(); }
     else if (e.key === 'ArrowLeft' && currentView === 'kalender') { prevPeriod(); }
     else if (e.key === 'ArrowRight' && currentView === 'kalender') { nextPeriod(); }
   });

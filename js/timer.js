@@ -30,8 +30,8 @@ function enhanceForm() {
   });
 }
 function fillEntry(date,start,end,activity,pause) {
-  if (currentView !== 'catat') navigateTo('catat');
-  if (currentView !== 'catat') return false;
+  openEntry();
+  if (!byId('overtimeForm')) return false;
   byId('date').value = date;
   byId('activity').value = activity || '';
   setTime24('start',start);

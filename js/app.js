@@ -29,7 +29,7 @@ function customConfirm(msg) {
       '<button class="btn btn-outline" id="cc-cancel">Batal</button>' +
       '<button class="btn btn-primary" id="cc-ok">OK</button>' +
       '</div></div>';
-    document.body.appendChild(overlay);
+    (document.getElementById('entryDialog') || document.body).appendChild(overlay);
     const cleanup = (val) => { overlay.remove(); resolve(val); };
     overlay.querySelector('#cc-ok').onclick = () => cleanup(true);
     overlay.querySelector('#cc-cancel').onclick = () => cleanup(false);
@@ -239,7 +239,7 @@ function toast(msg, type = 'info', action = null) {
     btn.onclick = () => { action.fn(); clearTimeout(timer); el.remove(); };
     el.appendChild(btn);
   }
-  document.body.appendChild(el);
+  (document.getElementById('entryDialog') || document.body).appendChild(el);
   return el;
 }
 

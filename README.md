@@ -5,7 +5,7 @@
 ## Mulai
 
 1. Di **Settings**, masukkan gaji dan pilih bulan mulai berlaku. Atur target bulanan dalam jam atau rupiah. Target 0 menonaktifkan indikator. Saat dibuka, aplikasi menyembunyikan nominal kecuali opsi ini dimatikan.
-2. Gunakan **Catat** untuk memilih waktu, memakai preset atau memulai timer. Jeda mengurangi jam aktif. Timer memakai waktu perangkat dan tetap berjalan saat browser ditutup. Selesaikan sebelum 24 jam. Periksa draf yang dibulatkan ke menit lalu simpan.
+2. Klik **+ Catat Lembur** dari Ringkasan, Kalender, atau Riwayat untuk mengisi formulir. Gunakan widget Timer untuk mencatat waktu secara langsung. Jeda mengurangi jam aktif. Timer memakai waktu perangkat dan tetap berjalan saat browser ditutup. Selesaikan sebelum 24 jam. Periksa draf yang dibulatkan ke menit lalu simpan.
 3. Di **Riwayat**, cari, urutkan, filter atau duplikat catatan. Periksa tanggal salinan. Hapus satu catatan di sini atau pilih bulan/tahun di **Settings**. Tersedia 10 detik untuk mengurungkan selama belum ada perubahan lain. Hapus semua data bersifat permanen.
 4. Di **Ringkasan**, pilih bulan untuk membandingkan jam dengan bulan sebelumnya. Buka **Rekap** untuk melihat 12 bulan dan berpindah tahun.
 5. **Kalender** menandai libur nasional sesuai daftar [Setneg 2026](https://www.setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2026) dan [Setneg 2027](https://setneg.go.id/baca/index/inilah_skb_3_menteri_libur_nasional_dan_cuti_bersama_2027). Data offline di `js/data.js` tidak mencakup cuti bersama. Di luar tahun tersebut hanya akhir pekan yang terdeteksi otomatis. Pilih kategori secara manual untuk penyesuaian.
