@@ -54,11 +54,70 @@ async function openBackup(file,password) {
   const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:fromBase64(file.iv)},key,fromBase64(file.data));
   return JSON.parse(new TextDecoder().decode(plain));
 }
+// Standard downloads have no browser callback confirming the file was saved.
+function confirmDownload(filename) {
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.id = 'downloadCheck';
+    dialog.innerHTML = `<form method="dialog">
+      <h3>File backup sudah tersimpan?</h3>
+      <p>Periksa folder unduhan untuk memastikan <strong>${esc(filename)}</strong> sudah ada. Jika unduhan dibatalkan atau gagal, pilih Belum.</p>
+      <div class="form-actions">
+        <button class="btn" value="cancel" autofocus>Belum</button>
+        <button class="btn btn-primary" value="saved">Sudah tersimpan</button>
+      </div></form>`;
+    dialog.onclose = () => {
+      dialog.remove();
+      resolve(dialog.returnValue === 'saved');
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
+async function saveBackupFile(handle,filename,blob) {
+  if (handle) {
+    const stream = await handle.createWritable();
+    try {
+      await stream.write(blob);
+      await stream.close();
+      return true;
+    } catch (error) {
+      try { await stream.abort(); } catch {}
+      throw error;
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  return confirmDownload(filename);
+}
+
+let exportingBackup = false;
 async function exportJson() {
+  if (exportingBackup) return;
   const encrypted = byId('encryptBackup').checked;
+  const filename = 'lemboor-' + getLocalDateKey() + (encrypted ? '-terenkripsi' : '') + '.json';
+  exportingBackup = true;
+  let saved = false;
   try {
     const password = encrypted ? await askPassword(true) : null;
     if (encrypted && !password) return;
+    // Request the picker while the initiating click is still active.
+    let handle;
+    if (typeof window.showSaveFilePicker === 'function') {
+      try {
+        handle = await window.showSaveFilePicker({
+          suggestedName:filename,
+          types:[{description:'Backup Lemboor',accept:{'application/json':['.json']}}]
+        });
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+        if (!['SecurityError','NotSupportedError'].includes(error.name)) throw error;
+      }
+    }
     const {revision,overtime,settings} = await latestData();
     const now = Date.now();
     const backup = {
@@ -66,18 +125,22 @@ async function exportJson() {
       draft:readDraft(),timer:readTimer(),preferences:{theme:document.documentElement.dataset.theme || 'light',hidePay:isPayHidden(),lastBackup:now}
     };
     const result = encrypted ? await sealBackup(backup,password) : backup;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(result)],{type:'application/json'}));
-    a.download = 'lemboor-' + getLocalDateKey() + (encrypted ? '-terenkripsi' : '') + '.json';
-    a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-    if (!await markExported(revision)) return toast('Ada perubahan saat mengunduh. Buat backup lagi agar data terbaru disertakan.', 'warning');
-    localStorage.setItem('ea_last_backup',String(now));
-    if (JSON.stringify(backup.draft) === JSON.stringify(readDraft()) && JSON.stringify(backup.timer) === JSON.stringify(readTimer())) localStorage.removeItem('draft_changed');
+    saved = await saveBackupFile(handle,filename,new Blob([JSON.stringify(result)],{type:'application/json'}));
+    if (!saved) return;
+    if (JSON.stringify(backup.draft) !== JSON.stringify(readDraft()) ||
+        JSON.stringify(backup.timer) !== JSON.stringify(readTimer()) || !await markExported(revision)) {
+      return toast('File tersimpan, tetapi data sudah berubah. Buat backup lagi untuk menyertakan perubahan terbaru.', 'warning');
+    }
+    localStorage.setItem('ea_last_backup',String(Date.now()));
+    localStorage.removeItem('draft_changed');
     refreshReminder();
     if (currentView === 'import') views.import(byId('view-import'));
-    toast('Unduhan backup dimulai. Pastikan file tersimpan.', 'success');
-  } catch { toast('Backup gagal. Gunakan HTTPS dan periksa penyimpanan browser.', 'error'); }
+    toast('Backup berhasil disimpan.', 'success');
+  } catch {
+    toast(saved ? 'File tersimpan, tetapi status backup gagal diperbarui.' : 'Backup gagal. Periksa izin dan ruang penyimpanan.', 'error');
+  } finally {
+    exportingBackup = false;
+  }
 }
 
 function mergePlan(incoming) {

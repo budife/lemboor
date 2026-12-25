@@ -116,6 +116,33 @@ test('Lemboor production build', async t => {
   await restore({ overtime: [entry, { ...entry, id: '2', date: '20260230' }] }, true);
   await page.getByText('File JSON tidak valid', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => getOvertime()[0].pay), 35000);
+  await t.test('Cancelled and failed backups leave the reminder unchanged', async () => {
+    const status = () => page.evaluate(async () => [
+      localStorage.getItem('ea_last_backup'), (await latestData()).dirty,
+      localStorage.getItem('draft_changed'), byId('backupReminder').hidden
+    ]);
+    const before = await status();
+    assert.equal(before[1],true);
+    await page.evaluate(async () => {
+      window.showSaveFilePicker = async () => { throw new DOMException('Cancel','AbortError'); };
+      await exportJson();
+    });
+    assert.deepEqual(await status(),before);
+    await page.evaluate(async () => {
+      window.showSaveFilePicker = async () => ({ createWritable:async () => ({
+        write:async()=>{}, close:async()=>{throw new Error('disk full');}, abort:async()=>{}
+      }) });
+      await exportJson();
+      window.showSaveFilePicker = undefined;
+    });
+    assert.deepEqual(await status(),before);
+    const download = page.waitForEvent('download');
+    await page.click('[onclick="exportJson()"]');
+    await download;
+    await page.click('#downloadCheck [value=cancel]');
+    await page.waitForSelector('#downloadCheck',{state:'detached'});
+    assert.deepEqual(await status(),before);
+  });
   for (const [handler, ext] of [['exportBackup', 'xlsx'], ['exportJson', 'json']]) {
     const download = page.waitForEvent('download');
     await page.click('[onclick="' + handler + '()"]');
@@ -125,9 +152,25 @@ test('Lemboor production build', async t => {
       assert.equal(await page.evaluate(() => localStorage.getItem('ea_last_backup')), null);
     } else {
       assert.equal(JSON.parse(bytes).overtime.length, 1);
+      await page.click('#downloadCheck [value=saved]');
+      await page.waitForFunction(()=>!!localStorage.getItem('ea_last_backup'));
+      assert.equal(await page.evaluate(async()=>(await latestData()).dirty),false);
       await restore(JSON.parse(bytes));
     }
   }
+  await t.test('File picker marks backup only after closing the stream', async()=>{
+    assert.deepEqual(await page.evaluate(async()=>{
+      const before = localStorage.getItem('ea_last_backup');
+      let file, unchanged;
+      window.showSaveFilePicker = async()=>({createWritable:async()=>({
+        write:async blob=>{file=JSON.parse(await blob.text());},
+        close:async()=>{unchanged=localStorage.getItem('ea_last_backup')===before;}
+      })});
+      await exportJson();
+      window.showSaveFilePicker = undefined;
+      return [unchanged,file.overtime.length,Number(localStorage.getItem('ea_last_backup'))>Number(before)];
+    }),[true,1,true]);
+  });
   const go = async name => {
     await page.click('[data-view="'+name+'"]');
     await page.waitForSelector('#view-'+name+'.active');
@@ -178,6 +221,8 @@ test('Lemboor production build', async t => {
   await page.click('dialog [value=ok]');
   const data = fs.readFileSync(await (await encryptedFile).path());
   assert.equal(JSON.parse(data).encrypted,'lemboor-v1');
+  await page.click('#downloadCheck [value=saved]');
+  await page.waitForFunction(()=>!exportingBackup);
   await page.setInputFiles('#importJsonFile',{name:'encrypted.json',mimeType:'application/json',buffer:data});
   await page.fill('dialog input','test-passphrase');
   await page.click('dialog [value=ok]');
@@ -383,10 +428,12 @@ test('Lemboor production build', async t => {
       await b.waitForSelector('#view-ringkasan.active');
       await b.click('[data-view="import"]');
       await a.evaluate(o=>saveOvertime([o]),{...entry,totalHours:2,activity:'Fresh'});
+      await b.evaluate(()=>window.showSaveFilePicker=undefined);
       const download = b.waitForEvent('download');
       await b.click('[onclick="exportJson()"]');
       const backup = JSON.parse(fs.readFileSync(await (await download).path()));
       assert.equal(backup.overtime[0].activity,'Fresh');
+      await b.click('#downloadCheck [value=saved]');
       await b.waitForFunction(()=>getOvertime().length===1);
       await b.click('[data-view="ringkasan"]');
       for (const tab of [a,b]) await tab.click('#view-ringkasan .page-header [onclick="openEntry()"]');
